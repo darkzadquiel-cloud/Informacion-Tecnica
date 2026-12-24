@@ -1061,16 +1061,21 @@
       let count = 0;
       rows.forEach((r) => {
         const vals = Object.values(r);
-        const tag = normalizeTagKey(vals[0]);
+        const getCol = (regex) => {
+          const key = Object.keys(r).find((k) => regex.test(k.trim()));
+          return key ? r[key] : "";
+        };
+        const rawTag = getCol(/^(tag|codigo|código|equipo|item|componente)$/i) || vals[0];
+        const tag = normalizeTagKey(rawTag);
         if (!tag) return;
         if (!bucket[tag]) bucket[tag] = [];
         bucket[tag].push({
-          ubic: String(r.UBIC || r.UBICACION || vals[2] || "—"),
-          sam: String(r.SAM || vals[1] || "—"),
-          sap: String(r.SAP || vals[3] || "—"),
-          stock: Number(r.STOCK ?? vals[4] ?? 0) || 0,
-          folio: String(r.FOLIO || vals[5] || "—"),
-          desc: String(r.DESCRIPCION || r.DESC || vals[6] || fileName || "")
+          ubic: String(getCol(/^ubic/i) || vals[2] || "—"),
+          sam: String(getCol(/^sam/i) || vals[1] || "—"),
+          sap: String(getCol(/^sap/i) || vals[3] || "—"),
+          stock: Number(getCol(/^stock|cant/i) || vals[4] || 0) || 0,
+          folio: String(getCol(/^folio|pag|pág|hoja/i) || vals[5] || "—"),
+          desc: String(getCol(/^desc|detalle|nombre/i) || vals[6] || fileName || "")
         });
         count++;
       });
@@ -1559,22 +1564,26 @@
       const badge = document.getElementById("modalStockBadge");
       body.innerHTML = "";
 
-      if (!hs.items || !hs.items.length) {
+      const items = (hs.items && hs.items.length)
+        ? hs.items
+        : resolveTagItems(hs.tag, currentSheetFolder);
+
+      if (!items || !items.length) {
         badge.textContent = "Sin cruce SAP";
         badge.className = "px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-surface-800 text-slate-300 border border-surface-700";
         body.innerHTML = `
-          <div class="rounded-lg border border-surface-700 bg-surface-950 p-4 text-center space-y-1">
+          <div class="rounded-lg border border-surface-700 bg-surface-950 p-4 text-center space-y-1.5">
             <p class="text-sm font-semibold text-slate-100">TAG <span class="font-mono text-white">${escapeHtml(hs.tag)}</span></p>
-            <p class="text-xs text-slate-400">Sin registro SAP vinculado para esta lámina.</p>
+            <p class="text-xs text-slate-400">No se encontró en inventario_sap.xlsx ni en la base TAG cargada.</p>
           </div>`;
       } else {
-        const hasStock = hs.items.some((i) => Number(i.stock) > 0);
+        const hasStock = items.some((i) => Number(i.stock) > 0);
         badge.textContent = hasStock ? "En Stock" : "Sin Stock";
         badge.className = hasStock
           ? "px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-emerald-500/15 text-emerald-400 border border-emerald-400/30"
           : "px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-amber-500/15 text-amber-400 border border-amber-400/30";
 
-        hs.items.forEach((item) => {
+        items.forEach((item) => {
           const card = document.createElement("div");
           card.className = "rounded-lg border border-surface-700 bg-surface-950 p-3.5 space-y-2 text-xs font-mono";
           const ubic = escapeHtml(item.ubic || "—");
@@ -2010,11 +2019,34 @@
     function resolveTagItems(rawTag, folder) {
       const ct = normalizeTagKey(rawTag);
       if (!ct) return [];
-      const bucket = folderTagDB[folder] || folderTagDB["__GLOBAL__"];
-      if (!bucket) return [];
-      if (bucket[ct]) return bucket[ct];
-      const foundKey = Object.keys(bucket).find((k) => normalizeTagKey(k) === ct);
-      return foundKey ? bucket[foundKey] : [];
+
+      const searchBucket = (bucket) => {
+        if (!bucket) return null;
+        if (bucket[ct] && bucket[ct].length) return bucket[ct];
+        const foundKey = Object.keys(bucket).find((k) => normalizeTagKey(k) === ct);
+        return foundKey && bucket[foundKey]?.length ? bucket[foundKey] : null;
+      };
+
+      // 1) Buscar en la carpeta específica de la lámina
+      if (folder && folderTagDB[folder]) {
+        const folderHit = searchBucket(folderTagDB[folder]);
+        if (folderHit) return folderHit;
+      }
+
+      // 2) Respaldo en la base global (inventario_sap.xlsx)
+      if (folderTagDB["__GLOBAL__"]) {
+        const globalHit = searchBucket(folderTagDB["__GLOBAL__"]);
+        if (globalHit) return globalHit;
+      }
+
+      // 3) Último respaldo: buscar en cualquier otra carpeta cargada
+      for (const key of Object.keys(folderTagDB)) {
+        if (key === folder || key === "__GLOBAL__") continue;
+        const otherHit = searchBucket(folderTagDB[key]);
+        if (otherHit) return otherHit;
+      }
+
+      return [];
     }
 
     async function handleLocalTagExcelUpload(event) {
@@ -2028,21 +2060,34 @@
         let loaded = 0;
         rows.forEach((r) => {
           const vals = Object.values(r);
-          const tag = normalizeTagKey(vals[0]);
+          const getCol = (regex) => {
+            const key = Object.keys(r).find((k) => regex.test(k.trim()));
+            return key ? r[key] : "";
+          };
+          const rawTag = getCol(/^(tag|codigo|código|equipo|item|componente)$/i) || vals[0];
+          const tag = normalizeTagKey(rawTag);
           if (!tag) return;
           if (!folderTagDB[tf][tag]) folderTagDB[tf][tag] = [];
           folderTagDB[tf][tag].push({
-            ubic: String(r.UBIC || r.UBICACION || vals[2] || "—"),
-            sam: String(r.SAM || vals[1] || "—"),
-            sap: String(r.SAP || vals[3] || "—"),
-            stock: Number(r.STOCK ?? vals[4] ?? 0) || 0,
-            folio: String(r.FOLIO || vals[5] || "—"),
-            desc: String(r.DESCRIPCION || r.DESC || vals[6] || file.name)
+            ubic: String(getCol(/^ubic/i) || vals[2] || "—"),
+            sam: String(getCol(/^sam/i) || vals[1] || "—"),
+            sap: String(getCol(/^sap/i) || vals[3] || "—"),
+            stock: Number(getCol(/^stock|cant/i) || vals[4] || 0) || 0,
+            folio: String(getCol(/^folio|pag|pág|hoja/i) || vals[5] || "—"),
+            desc: String(getCol(/^desc|detalle|nombre/i) || vals[6] || file.name)
           });
           loaded++;
         });
         persistTagDb();
         updateTagDbStatus();
+        // Si hay una lámina abierta, re-cruzar los hotspots visibles de inmediato
+        if (currentHotspots.length) {
+          currentHotspots = currentHotspots.map((h) => ({
+            ...h,
+            items: (h.items && h.items.length) ? h.items : resolveTagItems(h.tag, currentSheetFolder)
+          }));
+          renderHotspots();
+        }
         showToast(`Excel TAG cargado: ${loaded} filas.`);
       } catch (e) {
         showToast("Error leyendo Excel: " + (e.message || "formato inválido"));
