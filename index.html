@@ -386,6 +386,19 @@
         Tip: Shift + clic sobre el plano copia coordenadas %. ESC cierra ventanas.
       </div>
     </div>
+
+    <!-- Pie de sesión en el menú lateral -->
+    <div id="authUserFooter" class="hidden p-3 border-t border-[#2e3644] bg-surface-950 flex items-center justify-between gap-2 shrink-0">
+      <div class="min-w-0">
+        <div id="authUserName" class="text-xs font-semibold text-white truncate">Usuario</div>
+        <div id="authUserRole" class="text-[10px] font-mono text-sky-400">LECTURA</div>
+      </div>
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="btnAdminUsers" onclick="openAdminUsersModal()" title="Administrar usuarios" class="hidden px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-[10px] font-semibold text-amber-300">Usuarios</button>
+        <button onclick="openChangePasswordModal(false)" title="Cambiar clave" class="px-2 py-1 rounded bg-surface-800 hover:bg-surface-700 border border-[#2e3644] text-[10px] text-slate-200">Clave</button>
+        <button onclick="logoutSession()" title="Cerrar sesión" class="px-2 py-1 rounded bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-[10px] text-rose-300">Salir</button>
+      </div>
+    </div>
   </aside>
 
   <section id="homeScreen" class="flex-1 w-full overflow-y-auto blueprint-bg flex flex-col justify-between relative">
@@ -639,40 +652,74 @@
     <span id="toastText">Listo</span>
   </div>
 
-  <!-- MODALES DE PLANOS TÉCNICOS & QR -->
-  <div id="pt-catalog-dl-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[120] hidden items-center justify-center p-4">
-    <div class="bg-[#12161c] border border-[#2e3644] rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+  <!-- PANTALLA DE LOGIN -->
+  <div id="authLoginOverlay" class="fixed inset-0 z-[200] bg-[#0b0e12] flex items-center justify-center p-4 blueprint-bg">
+    <div class="w-full max-w-sm bg-[#12161c] border border-[#2e3644] rounded-2xl shadow-2xl p-6 space-y-5">
+      <div class="flex flex-col items-center text-center space-y-2">
+        <div class="bg-white/95 px-4 py-2 rounded-xl shadow border border-white/20">
+          <img src="SW_LOGO_2COL.png" alt="Smurfit Westrock" class="h-10 w-auto object-contain block" />
+        </div>
+        <h2 class="text-xl font-extrabold text-white tracking-tight">INFORMACIÓN TÉCNICA</h2>
+        <p class="text-xs text-slate-400">Inicia sesión para acceder a planos y repuestos</p>
+      </div>
+      <form onsubmit="submitLoginForm(event)" class="space-y-3">
+        <div>
+          <label for="loginUserInput" class="block text-[11px] font-medium text-slate-300 mb-1">Usuario</label>
+          <input id="loginUserInput" type="text" autocomplete="username" required placeholder="Ej: admin"
+                 class="w-full px-3 py-2.5 rounded-lg bg-surface-950 border border-[#2e3644] focus:border-sky-400 focus:outline-none text-sm text-white" />
+        </div>
+        <div>
+          <label for="loginPassInput" class="block text-[11px] font-medium text-slate-300 mb-1">Contraseña</label>
+          <input id="loginPassInput" type="password" autocomplete="current-password" required placeholder="••••••••"
+                 class="w-full px-3 py-2.5 rounded-lg bg-surface-950 border border-[#2e3644] focus:border-sky-400 focus:outline-none text-sm text-white" />
+        </div>
+        <div id="loginErrorMsg" class="hidden rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300"></div>
+        <button id="loginSubmitBtn" type="submit" class="w-full py-2.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-sm font-bold text-white transition disabled:opacity-50">
+          Ingresar
+        </button>
+      </form>
+      <p class="text-[10px] text-center text-slate-500 font-mono">Acceso auditado · Bloqueo tras 5 intentos fallidos</p>
+    </div>
+  </div>
+
+  <!-- MODAL CAMBIO DE CONTRASEÑA -->
+  <div id="changePassModal" class="hidden fixed inset-0 z-[210] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-[#12161c] border border-[#2e3644] rounded-2xl shadow-2xl p-5 space-y-4">
       <div class="flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <span class="text-lg">📥</span>
-          <h3 class="font-bold text-white text-sm">Descarga de Catálogo Local</h3>
-        </div>
-        <span id="pt-cat-dl-pct" class="font-mono text-xs font-bold text-sky-400">0%</span>
+        <h3 class="text-sm font-bold text-white">Cambiar contraseña</h3>
+        <button id="closeChangePassBtn" onclick="closeChangePasswordModal()" class="text-slate-400 hover:text-white text-lg leading-none">&times;</button>
       </div>
-      <div class="space-y-1.5">
-        <p id="pt-cat-dl-status" class="text-xs font-semibold text-slate-200">Escaneando archivos en dispositivo...</p>
-        <p id="pt-cat-dl-current" class="font-mono text-[11px] text-slate-400 truncate">—</p>
+      <p id="changePassHint" class="text-xs text-amber-300 hidden">Por seguridad, debes cambiar tu contraseña temporal antes de continuar.</p>
+      <form onsubmit="submitChangePasswordForm(event)" class="space-y-3">
+        <input id="cpOldInput" type="password" required placeholder="Contraseña actual" class="w-full px-3 py-2 rounded-lg bg-surface-950 border border-[#2e3644] focus:border-sky-400 focus:outline-none text-sm text-white" />
+        <input id="cpNewInput" type="password" minlength="6" required placeholder="Nueva contraseña (mín. 6)" class="w-full px-3 py-2 rounded-lg bg-surface-950 border border-[#2e3644] focus:border-sky-400 focus:outline-none text-sm text-white" />
+        <input id="cpNew2Input" type="password" minlength="6" required placeholder="Confirmar nueva contraseña" class="w-full px-3 py-2 rounded-lg bg-surface-950 border border-[#2e3644] focus:border-sky-400 focus:outline-none text-sm text-white" />
+        <div id="cpErrorMsg" class="hidden text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2"></div>
+        <button id="cpSubmitBtn" type="submit" class="w-full py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white transition">Guardar nueva clave</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- PANEL ADMIN DE USUARIOS -->
+  <div id="adminUsersModal" class="hidden fixed inset-0 z-[210] bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="w-full max-w-2xl bg-[#12161c] border border-[#2e3644] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-4 py-3 bg-surface-850 border-b border-[#2e3644] flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white">Administración de Usuarios y Roles</h3>
+        <button onclick="document.getElementById('adminUsersModal').classList.add('hidden')" class="text-slate-400 hover:text-white text-lg leading-none">&times;</button>
       </div>
-      <div class="w-full h-2.5 bg-surface-950 rounded-full overflow-hidden border border-[#2e3644]">
-        <div id="pt-cat-dl-bar" class="h-full bg-sky-500 transition-all duration-200" style="width: 0%"></div>
-      </div>
-      <div class="grid grid-cols-3 gap-2 text-center bg-surface-950 border border-[#2e3644] rounded-xl p-2.5">
-        <div>
-          <div id="pt-cat-stat-existing" class="font-mono text-sm font-bold text-emerald-400">0</div>
-          <div class="text-[10px] text-slate-400">Ya en equipo</div>
+      <div class="p-4 space-y-4 overflow-y-auto">
+        <form onsubmit="submitAdminSaveUser(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2 bg-surface-950 border border-[#2e3644] p-3 rounded-xl">
+          <input id="auUser" type="text" required placeholder="usuario" class="px-2.5 py-1.5 rounded bg-[#12161c] border border-[#2e3644] text-xs text-white" />
+          <input id="auNombre" type="text" required placeholder="Nombre completo" class="px-2.5 py-1.5 rounded bg-[#12161c] border border-[#2e3644] text-xs text-white" />
+          <select id="auRol" class="px-2.5 py-1.5 rounded bg-[#12161c] border border-[#2e3644] text-xs text-white">
+            <option value="LECTURA">LECTURA</option>
+            <option value="ADMIN">ADMIN</option>
+          </select>
+          <button type="submit" class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white">Crear / Guardar</button>
+        </form>
+        <div id="adminUsersList" class="space-y-2 text-xs text-slate-300">
+          <p class="text-slate-500">Cargando usuarios...</p>
         </div>
-        <div>
-          <div id="pt-cat-stat-downloaded" class="font-mono text-sm font-bold text-sky-400">0</div>
-          <div class="text-[10px] text-slate-400">Descargados</div>
-        </div>
-        <div>
-          <div id="pt-cat-stat-errors" class="font-mono text-sm font-bold text-rose-400">0</div>
-          <div class="text-[10px] text-slate-400">Errores</div>
-        </div>
-      </div>
-      <div class="flex justify-end gap-2 pt-1">
-        <button id="pt-cat-dl-cancel-btn" onclick="PT.cancelCatalogDownload()" class="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 text-xs font-bold transition">Detener</button>
-        <button id="pt-cat-dl-close-btn" onclick="PT.closeModal('pt-catalog-dl-modal')" class="hidden px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition">Listo</button>
       </div>
     </div>
   </div>
@@ -801,13 +848,16 @@
   <script>
     const _b = [
       "https://script.google.com/macros/s/",
-      "AKfycbxB3ejW6iSBLQQVwb33JIHrC_pRj3jErH5hvNTCzg_K5SrLdGc_vfGlRJ2okG6qFpiddw",
+      "AKfycbxwAebg61MEY1U3baPizkiOqbSlnzxnpvokJ36w97DsiQSdYe5YAz29_w2f6qoB_hWr",
       "/exec"
     ];
     const DRIVE_API_URL = _b.join("");
     const CACHE_LIST_KEY = "bobst_drive_planos_v1";
     const CACHE_TAGS_KEY = "bobst_folder_tags_v1";
+    const CACHE_XLSX_VER_KEY = "bobst_xlsx_versions_v1";
     const LAST_SHEET_KEY = "bobst_last_sheet_v1";
+    const AUTH_SESSION_KEY = "bobst_auth_session_v1";
+    const AUTH_SESSION_DAYS = 7;
     const IDB_NAME = "bobst_planos_cache_db";
     const IDB_STORE = "images";
 
@@ -829,15 +879,245 @@
     let pendingTagCoords = null;
     let deferredInstallPrompt = null;
     const _memImageCache = {};
+    let currentAuthUser = null;
+    let _tempAdminPass = "";
 
-    function showToast(message) {
-      const toast = document.getElementById("toast");
-      const text = document.getElementById("toastText");
-      if (!toast || !text) return;
-      text.textContent = message;
-      toast.classList.remove("hidden");
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 2500);
+    function getSavedSession() {
+      try {
+        const raw = localStorage.getItem(AUTH_SESSION_KEY);
+        if (!raw) return null;
+        const s = JSON.parse(raw);
+        if (!s || !s.usuario || !s.expiresAt || Date.now() > s.expiresAt) {
+          localStorage.removeItem(AUTH_SESSION_KEY);
+          return null;
+        }
+        return s;
+      } catch { return null; }
+    }
+
+    function saveSession(user) {
+      currentAuthUser = {
+        usuario: user.usuario,
+        nombre: user.nombre || user.usuario,
+        rol: String(user.rol || "LECTURA").toUpperCase(),
+        debe_cambiar: Boolean(user.debe_cambiar),
+        expiresAt: Date.now() + AUTH_SESSION_DAYS * 86400000
+      };
+      try { localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(currentAuthUser)); } catch {}
+      applyAuthPermissions();
+    }
+
+    function applyAuthPermissions() {
+      const overlay = document.getElementById("authLoginOverlay");
+      const footer = document.getElementById("authUserFooter");
+      const nameEl = document.getElementById("authUserName");
+      const roleEl = document.getElementById("authUserRole");
+      const tabConfig = document.getElementById("menuTabConfig");
+      const btnAdmin = document.getElementById("btnAdminUsers");
+
+      if (!currentAuthUser) {
+        if (overlay) overlay.classList.remove("hidden");
+        if (footer) footer.classList.add("hidden");
+        return;
+      }
+
+      if (overlay) overlay.classList.add("hidden");
+      if (footer) footer.classList.remove("hidden");
+      if (nameEl) nameEl.textContent = currentAuthUser.nombre || currentAuthUser.usuario;
+      if (roleEl) roleEl.textContent = currentAuthUser.rol;
+
+      const isAdmin = currentAuthUser.rol === "ADMIN";
+      if (tabConfig) tabConfig.classList.toggle("hidden", !isAdmin);
+      if (btnAdmin) btnAdmin.classList.toggle("hidden", !isAdmin);
+      if (!isAdmin) switchMenuTab("planos");
+    }
+
+    async function submitLoginForm(event) {
+      event.preventDefault();
+      const u = document.getElementById("loginUserInput").value.trim();
+      const p = document.getElementById("loginPassInput").value;
+      const errEl = document.getElementById("loginErrorMsg");
+      const btn = document.getElementById("loginSubmitBtn");
+      errEl.classList.add("hidden");
+      btn.disabled = true;
+      btn.textContent = "Verificando...";
+
+      try {
+        const res = await fetch(DRIVE_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ _action: "auth_login", usuario: u, password: p })
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          const msg = typeof data.error === "object"
+            ? (data.error.message || JSON.stringify(data.error))
+            : (data.error || "Acceso denegado.");
+          throw new Error(msg);
+        }
+        if (String(data.user.rol).toUpperCase() === "ADMIN") _tempAdminPass = p;
+        saveSession(data.user);
+        document.getElementById("loginPassInput").value = "";
+        if (data.user.debe_cambiar) {
+          document.getElementById("cpOldInput").value = p;
+          openChangePasswordModal(true);
+        } else {
+          showToast(`Bienvenido, ${data.user.nombre}`);
+        }
+      } catch (err) {
+        errEl.textContent = err.message || "Error de conexión.";
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Ingresar";
+      }
+    }
+
+    function logoutSession() {
+      currentAuthUser = null;
+      _tempAdminPass = "";
+      localStorage.removeItem(AUTH_SESSION_KEY);
+      toggleDrawer(false);
+      applyAuthPermissions();
+    }
+
+    function openChangePasswordModal(forced = false) {
+      const m = document.getElementById("changePassModal");
+      const closeBtn = document.getElementById("closeChangePassBtn");
+      const hint = document.getElementById("changePassHint");
+      document.getElementById("cpErrorMsg").classList.add("hidden");
+      if (closeBtn) closeBtn.classList.toggle("hidden", forced);
+      if (hint) hint.classList.toggle("hidden", !forced);
+      if (m) m.classList.remove("hidden");
+    }
+
+    function closeChangePasswordModal() {
+      if (currentAuthUser && currentAuthUser.debe_cambiar) return;
+      const m = document.getElementById("changePassModal");
+      if (m) m.classList.add("hidden");
+    }
+
+    async function submitChangePasswordForm(event) {
+      event.preventDefault();
+      const oldPassword = document.getElementById("cpOldInput").value;
+      const newPassword = document.getElementById("cpNewInput").value;
+      const newPassword2 = document.getElementById("cpNew2Input").value;
+      const errEl = document.getElementById("cpErrorMsg");
+      const btn = document.getElementById("cpSubmitBtn");
+      errEl.classList.add("hidden");
+      if (newPassword !== newPassword2) {
+        errEl.textContent = "Las contraseñas nuevas no coinciden.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+      btn.disabled = true;
+      try {
+        const res = await fetch(DRIVE_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            _action: "auth_change_password",
+            usuario: currentAuthUser.usuario,
+            oldPassword,
+            newPassword
+          })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "No se pudo cambiar la clave.");
+        if (currentAuthUser.rol === "ADMIN") _tempAdminPass = newPassword;
+        currentAuthUser.debe_cambiar = false;
+        saveSession(currentAuthUser);
+        document.getElementById("changePassModal").classList.add("hidden");
+        document.getElementById("cpOldInput").value = "";
+        document.getElementById("cpNewInput").value = "";
+        document.getElementById("cpNew2Input").value = "";
+        showToast("Contraseña actualizada.");
+      } catch (err) {
+        errEl.textContent = err.message || "Error al guardar.";
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function openAdminUsersModal() {
+      toggleDrawer(false);
+      document.getElementById("adminUsersModal").classList.remove("hidden");
+      if (!_tempAdminPass) {
+        document.getElementById("adminUsersList").innerHTML = `<p class="text-xs text-amber-300">Por seguridad, vuelve a iniciar sesión como ADMIN para gestionar usuarios.</p>`;
+        return;
+      }
+      await loadAdminUsersList();
+    }
+
+    async function loadAdminUsersList() {
+      const box = document.getElementById("adminUsersList");
+      box.innerHTML = `<p class="text-slate-400">Cargando...</p>`;
+      try {
+        const res = await fetch(DRIVE_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ _action: "auth_list_users", adminUser: currentAuthUser.usuario, adminPass: _tempAdminPass })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "No autorizado");
+        box.innerHTML = (data.users || []).map(u => `
+          <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-surface-950 border border-[#2e3644]">
+            <div class="min-w-0">
+              <div class="font-semibold text-white">${u.nombre} <span class="font-mono text-slate-400">(${u.usuario})</span></div>
+              <div class="text-[10px] font-mono text-slate-400">Rol: <span class="${u.rol === 'ADMIN' ? 'text-amber-300' : 'text-sky-300'}">${u.rol}</span> · ${u.activo ? 'Activo' : 'Inactivo'}</div>
+            </div>
+            <button onclick="adminResetUserPass('${u.usuario}')" class="px-2.5 py-1 rounded bg-surface-800 hover:bg-surface-700 border border-[#2e3644] text-[10px] text-amber-300">Resetear clave (Temp1234!)</button>
+          </div>
+        `).join("");
+      } catch (err) {
+        box.innerHTML = `<p class="text-rose-400">${err.message}</p>`;
+      }
+    }
+
+    async function submitAdminSaveUser(event) {
+      event.preventDefault();
+      if (!_tempAdminPass) return;
+      const body = {
+        _action: "auth_save_user",
+        adminUser: currentAuthUser.usuario,
+        adminPass: _tempAdminPass,
+        usuario: document.getElementById("auUser").value.trim(),
+        nombre: document.getElementById("auNombre").value.trim(),
+        rol: document.getElementById("auRol").value,
+        activo: true
+      };
+      const res = await fetch(DRIVE_API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (data.ok) {
+        showToast("Usuario guardado (clave inicial: Temp1234!).");
+        document.getElementById("auUser").value = "";
+        document.getElementById("auNombre").value = "";
+        await loadAdminUsersList();
+      } else {
+        showToast(data.error || "Error al guardar usuario.");
+      }
+    }
+
+    async function adminResetUserPass(targetUser) {
+      if (!_tempAdminPass) return;
+      const res = await fetch(DRIVE_API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          _action: "auth_reset_password",
+          adminUser: currentAuthUser.usuario,
+          adminPass: _tempAdminPass,
+          targetUser,
+          tempPassword: "Temp1234!"
+        })
+      });
+      const data = await res.json();
+      showToast(data.ok ? `Clave de ${targetUser} reseteada a Temp1234!` : (data.error || "Error"));
     }
 
     function setConnectionStatus(label, colorClass) {
@@ -1580,8 +1860,35 @@
             freshTagDB[k] = data.tags[k];
           });
         }
+        let xlsxVersions = {};
+        try {
+          xlsxVersions = JSON.parse(localStorage.getItem(CACHE_XLSX_VER_KEY) || "{}");
+        } catch {}
+        const nextXlsxVersions = { ...xlsxVersions };
+        let downloadedXlsxCount = 0;
+        let skippedXlsxCount = 0;
+
         if (Array.isArray(data.tagFilesXlsx) && data.tagFilesXlsx.length > 0 && window.XLSX) {
           for (const f of data.tagFilesXlsx) {
+            const targetFolder = f.subcarpeta || "__GLOBAL__";
+            const fileKey = String(f.id || f.nombre || "");
+            const remoteUpdated = String(f.updated || "").trim();
+            const hasLocalBucket =
+              folderTagDB &&
+              folderTagDB[targetFolder] &&
+              Object.keys(folderTagDB[targetFolder]).length > 0;
+
+            if (remoteUpdated && xlsxVersions[fileKey] === remoteUpdated && hasLocalBucket) {
+              if (!freshTagDB[targetFolder]) freshTagDB[targetFolder] = {};
+              Object.keys(folderTagDB[targetFolder]).forEach((tagKey) => {
+                if (!freshTagDB[targetFolder][tagKey]) {
+                  freshTagDB[targetFolder][tagKey] = folderTagDB[targetFolder][tagKey];
+                }
+              });
+              skippedXlsxCount++;
+              continue;
+            }
+
             try {
               const xRes = await fetch(`${DRIVE_API_URL}?action=base64&id=${encodeURIComponent(f.id)}&_t=${Date.now()}`, {
                 method: "GET",
@@ -1594,7 +1901,6 @@
               const wb = XLSX.read(b64, { type: "base64" });
               const ws = wb.Sheets[wb.SheetNames[0]];
               const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
-              const targetFolder = f.subcarpeta || "__GLOBAL__";
               if (!freshTagDB[targetFolder]) freshTagDB[targetFolder] = {};
 
               const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
@@ -1628,12 +1934,17 @@
                   folio: folioVal || "—"
                 });
               });
+              if (remoteUpdated) nextXlsxVersions[fileKey] = remoteUpdated;
+              downloadedXlsxCount++;
             } catch (e) {
               console.warn("Error leyendo .xlsx desde Drive:", f.nombre, e);
             }
           }
         }
         folderTagDB = freshTagDB;
+        try {
+          localStorage.setItem(CACHE_XLSX_VER_KEY, JSON.stringify(nextXlsxVersions));
+        } catch {}
         try {
           localStorage.setItem(CACHE_TAGS_KEY, JSON.stringify(folderTagDB));
         } catch (quotaErr) {
@@ -1647,7 +1958,12 @@
         }
         renderDriveTree();
         setConnectionStatus("Drive", "bg-emerald-400");
-        if (notify) showToast(`Drive sincronizado: ${drivePlanos.length} plano(s).`);
+        if (notify) {
+          const xlsxMsg = (downloadedXlsxCount || skippedXlsxCount)
+            ? ` · Excel: ${downloadedXlsxCount} act., ${skippedXlsxCount} sin cambios`
+            : "";
+          showToast(`Drive sincronizado: ${drivePlanos.length} plano(s)${xlsxMsg}.`);
+        }
       } catch (err) {
         console.error("Error sincronizando con Drive:", err);
         if (drivePlanos.length === 0) {
@@ -1680,6 +1996,7 @@
         }
         localStorage.removeItem(CACHE_LIST_KEY);
         localStorage.removeItem(CACHE_TAGS_KEY);
+        localStorage.removeItem(CACHE_XLSX_VER_KEY);
         const url = new URL(window.location.href);
         url.searchParams.set("v", Date.now().toString());
         window.location.replace(url.toString());
@@ -2093,7 +2410,8 @@
       initPWA();
       setupPinchZoom();
       updateCacheCount();
-
+      currentAuthUser = getSavedSession();
+      applyAuthPermissions();
       try {
         const savedTags = localStorage.getItem(CACHE_TAGS_KEY);
         if (savedTags) folderTagDB = JSON.parse(savedTags);
