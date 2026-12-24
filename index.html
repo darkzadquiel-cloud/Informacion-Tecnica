@@ -673,6 +673,7 @@
     let drivePlanos = [];
     let plantPlans = [];
     let plantTypeFilter = "all";
+    let openDriveFolders = new Set();
     let openPlantFolders = new Set();
     let folderTagDB = {};
     let currentSheetFolder = "";
@@ -1224,28 +1225,72 @@
         return;
       }
 
-      const groups = {};
+      // Construye la jerarquía exactamente como viene en subcarpeta desde Drive
+      const root = { path: "", children: new Map(), files: [] };
       drivePlanos.forEach((p, idx) => {
-        const folder = p.subcarpeta || "General";
-        if (!groups[folder]) groups[folder] = [];
-        groups[folder].push({ p, idx });
+        const rawPath = String(p.subcarpeta || "").trim();
+        const parts = rawPath
+          ? rawPath.split(/[\/\\]+/).map((s) => s.trim()).filter(Boolean)
+          : [];
+        let node = root;
+        parts.forEach((part) => {
+          const nextPath = node.path ? `${node.path}/${part}` : part;
+          if (!node.children.has(part)) {
+            node.children.set(part, { name: part, path: nextPath, children: new Map(), files: [] });
+          }
+          node = node.children.get(part);
+        });
+        node.files.push({ p, idx });
       });
 
-      container.innerHTML = Object.keys(groups).sort().map((folder) => {
-        const rows = groups[folder].map(({ p, idx }) => `
-          <button type="button" onclick="selectDriveSheet(${idx}); toggleDrawer(false);"
-            class="w-full text-left px-2.5 py-2 rounded-md bg-surface-950/80 border border-surface-700/70 hover:bg-surface-800 hover:border-slate-500 flex items-center justify-between gap-2 transition">
-            <span class="truncate text-slate-200">${escapeHtml(p.nombre)}</span>
-            <span class="text-[10px] font-mono text-sky-400 shrink-0">${(p.hotspots || []).length} TAG</span>
-          </button>
-        `).join("");
-        return `
-          <div class="space-y-1">
-            <div class="px-1.5 pt-1 text-[10px] font-mono uppercase tracking-wider text-slate-500 truncate">${escapeHtml(folder)}</div>
-            <div class="space-y-1">${rows}</div>
-          </div>
-        `;
-      }).join("");
+      const countFiles = (n) => {
+        let total = n.files.length;
+        for (const child of n.children.values()) total += countFiles(child);
+        return total;
+      };
+
+      const renderNode = (node, depth) => {
+        const isOpen = openDriveFolders.has(node.path);
+        const safePath = escapeHtml(node.path.replace(/\\/g, "\\\\").replace(/'/g, "\\'"));
+
+        let html = "";
+        if (depth > 0) {
+          const totalInFolder = countFiles(node);
+          html += `
+            <button type="button" onclick="toggleDriveFolder('${safePath}')"
+              class="w-full text-left py-1.5 pr-2 rounded-md hover:bg-surface-800 flex items-center justify-between gap-1 text-slate-200 font-medium transition"
+              style="padding-left:${6 + depth * 10}px">
+              <span class="truncate flex items-center gap-1.5">
+                <span class="text-slate-400 text-[10px]">${isOpen ? "▾" : "▸"}</span>
+                <span class="truncate">${escapeHtml(node.name)}</span>
+              </span>
+              <span class="text-[10px] font-mono text-slate-500 shrink-0">${totalInFolder}</span>
+            </button>`;
+        }
+
+        if (isOpen || depth === 0) {
+          for (const child of node.children.values()) {
+            html += renderNode(child, depth + 1);
+          }
+          html += node.files.map(({ p, idx }) => `
+            <div style="padding-left:${14 + depth * 10}px" class="pr-1 py-0.5">
+              <button type="button" onclick="selectDriveSheet(${idx}); toggleDrawer(false);"
+                class="w-full text-left px-2.5 py-1.5 rounded-md bg-surface-950/80 border border-surface-700/70 hover:bg-surface-800 hover:border-slate-500 flex items-center justify-between gap-2 transition">
+                <span class="truncate text-slate-200">${escapeHtml(p.nombre)}</span>
+                <span class="text-[10px] font-mono text-sky-400 shrink-0">${(p.hotspots || []).length} TAG</span>
+              </button>
+            </div>`).join("");
+        }
+        return html;
+      };
+
+      container.innerHTML = renderNode(root, 0);
+    }
+
+    function toggleDriveFolder(path) {
+      if (openDriveFolders.has(path)) openDriveFolders.delete(path);
+      else openDriveFolders.add(path);
+      renderDriveTree();
     }
 
     // --- Render Pestaña 2: Planos (Árbol dinámico) ---
