@@ -647,7 +647,7 @@
     </div>
   </div>
 
-  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-3.5 py-2 rounded-md bg-surface-850 border border-[#2e3644] text-slate-100 text-xs font-mono shadow-xl flex items-center gap-2">
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[260] px-3.5 py-2 rounded-md bg-surface-850 border border-[#2e3644] text-slate-100 text-xs font-mono shadow-xl flex items-center gap-2">
     <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
     <span id="toastText">Listo</span>
   </div>
@@ -861,7 +861,7 @@
     const AUTH_SESSION_DAYS = 7;
     const IDB_NAME = "bobst_planos_cache_db";
     const IDB_STORE = "images";
-
+    const IDB_META_STORE = "meta";
     const MIN_ZOOM = 0.8;
     const MAX_ZOOM = 3.5;
 
@@ -870,6 +870,7 @@
 
     let drivePlanos = [];
     let folderTagDB = {};
+    let _lastSyncDebug = { xlsxRecibidos: 0, xlsxProcesados: 0, archivos: [] };
     let currentSheetFolder = "";
     let currentHotspots = [];
     let currentSheetName = "plano";
@@ -882,6 +883,16 @@
     const _memImageCache = {};
     let currentAuthUser = null;
     let _tempAdminPass = "";
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      const toastText = document.getElementById("toastText");
+      if (!toast || !toastText) return;
+      toastText.textContent = String(msg || "");
+      toast.classList.remove("hidden");
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => toast.classList.add("hidden"), 3200);
+    }
 
     function getSavedSession() {
       try {
@@ -1061,6 +1072,7 @@
         ? "rounded-lg px-3 py-2 text-xs font-medium border border-rose-500/40 bg-rose-500/10 text-rose-300"
         : "rounded-lg px-3 py-2 text-xs font-medium border border-emerald-500/40 bg-emerald-500/10 text-emerald-300";
       msgEl.classList.remove("hidden");
+      showToast(text);
     }
 
     async function loadAdminUsersList() {
@@ -1379,17 +1391,20 @@
       const body = document.getElementById("modalBody");
       body.innerHTML = "";
       const badge = document.getElementById("modalStockBadge");
-      if (!hs.items || hs.items.length === 0) {
+      const items = (hs.items && hs.items.length > 0) ? hs.items : resolveTagItems(hs.tag, currentSheetFolder);
+      if (!items || items.length === 0) {
         const folders = Object.keys(folderTagDB);
         const totalLoaded = folders.reduce((acc, k) => acc + Object.keys(folderTagDB[k] || {}).length, 0);
         badge.textContent = "Sin cruce SAP";
         badge.className = "px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-slate-700/40 text-slate-300 border border-slate-600/40";
         body.innerHTML = `<div class="rounded-lg border border-surface-700 bg-surface-950 p-4 text-center space-y-2">
-          <p class="text-sm font-semibold text-slate-100">TAG <span class="font-mono text-white">${hs.tag}</span> detectado</p>
-          <p class="text-xs text-slate-400">Sin registro asociado en el archivo TAG ni cruce de datos con SAP.</p>
+          <p class="text-sm font-semibold text-slate-100">TAG <span class="font-mono text-white">${hs.tag}</span> sin N° de parte (SAM)</p>
+          <p class="text-xs text-slate-400">No se encontró registro en el archivo <span class="font-mono text-slate-200">tag.xlsx</span> de esta carpeta.</p>
           <div class="pt-2 border-t border-surface-800 text-[11px] font-mono text-slate-400 space-y-0.5">
             <div>Base TAG en memoria: <span class="${totalLoaded > 0 ? 'text-emerald-400' : 'text-amber-300'}">${totalLoaded} registro(s)</span></div>
             <div>Carpeta buscada: <span class="text-slate-200">${currentSheetFolder || "(sin carpeta)"}</span></div>
+            <div>Excel recibidos desde Drive: <span class="${_lastSyncDebug.xlsxRecibidos > 0 ? 'text-emerald-400' : 'text-rose-400'}">${_lastSyncDebug.xlsxRecibidos}</span> · Procesados: <span class="text-slate-200">${_lastSyncDebug.xlsxProcesados}</span></div>
+            ${_lastSyncDebug.archivos && _lastSyncDebug.archivos.length ? `<div class="text-[10px] text-sky-300 break-all">Archivos: ${_lastSyncDebug.archivos.join(" | ")}</div>` : ""}
           </div>
         </div>`;
         document.getElementById("sapModal").classList.remove("hidden");
@@ -1402,27 +1417,27 @@
         !item.ubic ||
         item.ubic === "Pendiente cruce SAP";
 
-      const allMissingSap = hs.items.every(isMissingSap);
+      const allMissingSap = items.every(isMissingSap);
       if (allMissingSap) {
         badge.textContent = "Sin cruce SAP";
         badge.className = "px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-amber-500/15 text-amber-300 border border-amber-500/30";
       } else {
-        const hasStock = hs.items.some(i => i.stock > 0);
+        const hasStock = items.some(i => i.stock > 0);
         badge.textContent = hasStock ? "En Stock" : "Sin Stock";
         badge.className = hasStock
           ? "px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
           : "px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-rose-500/15 text-rose-400 border border-rose-500/30";
       }
 
-      hs.items.forEach((item, idx) => {
+      items.forEach((item, idx) => {
         const card = document.createElement("div");
         card.className = "rounded-lg border border-surface-700 bg-surface-950 p-3.5 space-y-2.5";
 
         if (isMissingSap(item)) {
           card.innerHTML = `
-            ${hs.items.length > 1 ? `<div class="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">Registro #${idx + 1}</div>` : ""}
+            ${items.length > 1 ? `<div class="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">Registro #${idx + 1}</div>` : ""}
             <div class="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-              No hay cruce de datos con SAP para este componente.
+              No hay cruce de datos con SAP para el N° de parte <span class="font-mono font-bold text-white">${item.sam || "—"}</span>.
             </div>
             <div class="grid grid-cols-1 gap-2">
               <div class="bg-surface-900 border border-surface-700 rounded-md px-3 py-2 flex items-center justify-between gap-2">
@@ -1445,11 +1460,11 @@
                 <div class="font-mono text-xs text-slate-200">${item.folio}</div>
               </div>` : ""}
             </div>
-            ${item.desc ? `<div class="bg-surface-900 border border-surface-700 rounded-md px-2.5 py-2"><div class="text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">Referencia</div><div class="font-mono text-xs text-slate-300 break-words">${item.desc}</div></div>` : ""}
+            ${item.desc && !/^Cargado desde (Drive|.*xlsx)/i.test(item.desc) ? `<div class="bg-surface-900 border border-surface-700 rounded-md px-2.5 py-2"><div class="text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">Referencia</div><div class="font-mono text-xs text-slate-300 break-words">${item.desc}</div></div>` : ""}
           `;
         } else {
           card.innerHTML = `
-            ${hs.items.length > 1 ? `<div class="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">Registro SAP #${idx + 1}</div>` : ""}
+            ${items.length > 1 ? `<div class="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">Registro SAP #${idx + 1}</div>` : ""}
             <div class="flex items-center justify-between gap-3 bg-surface-900 border border-surface-700 rounded-md px-3 py-2">
               <div><div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Ubicación Bodega SAP</div><div class="text-2xl font-bold font-mono text-white tracking-wider">${item.ubic}</div></div>
               <button onclick="copyValue('${item.ubic}', 'Ubicación Bodega SAP')" class="px-2.5 py-1.5 rounded bg-surface-800 hover:bg-surface-700 border border-surface-700 text-xs font-medium text-slate-100 transition shrink-0">Copiar</button>
@@ -1459,7 +1474,7 @@
                 <div class="min-w-0"><div class="text-[10px] uppercase tracking-wider text-slate-400">N° Parte Bobst (SAM)</div><div class="font-mono text-xs font-semibold text-slate-100 truncate">${item.sam}</div></div>
                 <button onclick="copyValue('${item.sam}', 'Código SAM')" class="text-slate-400 hover:text-white text-[11px] shrink-0">Copiar</button>
               </div>
-              <div class="bg-surface-900 border border-surface-700 rounded-md px-2.5 py-2 text-center"><div class="text-[10px] uppercase tracking-wider text-slate-400">Stock</div><div class="font-mono text-xl font-bold leading-tight ${item.stock > 0 ? 'text-emerald-400' : 'text-rose-400'}">${item.stock}</div></div>
+              <div class="bg-surface-900 border border-surface-700 rounded-md px-2.5 py-2 text-center"><div class="text-[10px] uppercase tracking-wider text-slate-400">Cantidad</div><div class="font-mono text-xl font-bold leading-tight ${item.stock > 0 ? 'text-emerald-400' : 'text-rose-400'}">${item.stock}</div></div>
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div class="bg-surface-900 border border-surface-700 rounded-md px-2.5 py-2 flex items-center justify-between gap-2">
@@ -1468,7 +1483,7 @@
               </div>
               <div class="bg-surface-900 border border-surface-700 rounded-md px-2.5 py-2"><div class="text-[10px] uppercase tracking-wider text-slate-400">Folio</div><div class="font-mono text-xs text-slate-200">${item.folio}</div></div>
             </div>
-            <div class="bg-surface-900 border border-surface-700 rounded-md px-2.5 py-2"><div class="text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">Descripción SAP</div><div class="font-mono text-xs text-slate-200 break-words">${item.desc}</div></div>
+            <div class="bg-surface-900 border border-surface-700 rounded-md px-2.5 py-2"><div class="text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">Texto breve de material</div><div class="font-mono text-xs text-slate-200 break-words">${item.desc}</div></div>
           `;
         }
         body.appendChild(card);
@@ -1599,66 +1614,97 @@
 
     function openCacheDB() {
       return new Promise((resolve, reject) => {
-        const req = indexedDB.open(IDB_NAME, 1);
+        const req = indexedDB.open(IDB_NAME, 2);
         req.onupgradeneeded = (e) => {
           const db = e.target.result;
           if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+          if (!db.objectStoreNames.contains(IDB_META_STORE)) db.createObjectStore(IDB_META_STORE);
         };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
       });
     }
 
-    async function updateCacheCount() {
+    async function idbSetMeta(key, value) {
       try {
         const db = await openCacheDB();
-        const count = await new Promise((resolve) => {
-          const tx = db.transaction(IDB_STORE, "readonly");
-          const req = tx.objectStore(IDB_STORE).count();
-          req.onsuccess = () => resolve(req.result || 0);
-          req.onerror = () => resolve(0);
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_META_STORE, "readwrite");
+          tx.objectStore(IDB_META_STORE).put(value, key);
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
         });
-        const cs = document.getElementById("cacheStatusText");
-        const hc = document.getElementById("headerCacheText");
-        if (cs) cs.textContent = `${count} ${count === 1 ? "imagen" : "imágenes"}`;
-        if (hc) hc.textContent = `Caché: ${count}`;
-      } catch {}
+      } catch (e) {
+        console.warn("No se pudo guardar en IndexedDB (meta):", key, e);
+      }
+    }
+
+    async function idbGetMeta(key) {
+      try {
+        const db = await openCacheDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_META_STORE, "readonly");
+          const req = tx.objectStore(IDB_META_STORE).get(key);
+          req.onsuccess = () => resolve(req.result !== undefined ? req.result : null);
+          req.onerror = () => reject(req.error);
+        });
+      } catch {
+        return null;
+      }
     }
 
     async function saveImageToCache(key, dataUrl) {
-      const strKey = String(key || "").trim();
-      if (!strKey || !dataUrl) return;
-      _memImageCache[strKey] = dataUrl;
+      if (!key || !dataUrl) return;
+      _memImageCache[key] = dataUrl;
       try {
         const db = await openCacheDB();
         await new Promise((resolve, reject) => {
           const tx = db.transaction(IDB_STORE, "readwrite");
-          tx.objectStore(IDB_STORE).put(dataUrl, strKey);
+          tx.objectStore(IDB_STORE).put(dataUrl, key);
           tx.oncomplete = resolve;
           tx.onerror = () => reject(tx.error);
         });
         updateCacheCount();
       } catch (e) {
-        console.warn("No se pudo guardar imagen en caché:", e);
+        console.warn("No se pudo guardar imagen en IndexedDB:", key, e);
       }
     }
 
     async function getImageFromCache(key) {
-      const strKey = String(key || "").trim();
-      if (!strKey) return null;
-      if (_memImageCache[strKey]) return _memImageCache[strKey];
+      if (!key) return null;
+      if (_memImageCache[key]) return _memImageCache[key];
       try {
         const db = await openCacheDB();
-        const dataUrl = await new Promise((resolve, reject) => {
+        return await new Promise((resolve, reject) => {
           const tx = db.transaction(IDB_STORE, "readonly");
-          const req = tx.objectStore(IDB_STORE).get(strKey);
-          req.onsuccess = () => resolve(req.result || null);
+          const req = tx.objectStore(IDB_STORE).get(key);
+          req.onsuccess = () => {
+            const val = req.result || null;
+            if (val) _memImageCache[key] = val;
+            resolve(val);
+          };
           req.onerror = () => reject(req.error);
         });
-        if (dataUrl) _memImageCache[strKey] = dataUrl;
-        return dataUrl;
       } catch {
         return null;
+      }
+    }
+
+    async function updateCacheCount() {
+      try {
+        const db = await openCacheDB();
+        const count = await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, "readonly");
+          const req = tx.objectStore(IDB_STORE).count();
+          req.onsuccess = () => resolve(req.result || 0);
+          req.onerror = () => reject(req.error);
+        });
+        const hdr = document.getElementById("headerCacheText");
+        const cfg = document.getElementById("cacheStatusText");
+        if (hdr) hdr.textContent = `Caché: ${count}`;
+        if (cfg) cfg.textContent = `${count} ${count === 1 ? "imagen" : "imágenes"}`;
+      } catch {
+        // Ignorar si IndexedDB no está disponible
       }
     }
 
@@ -1670,6 +1716,7 @@
           tx.objectStore(IDB_STORE).clear();
           tx.oncomplete = resolve;
         });
+        Object.keys(_memImageCache).forEach((k) => delete _memImageCache[k]);
         localStorage.removeItem(CACHE_LIST_KEY);
         updateCacheCount();
         showToast("Caché local eliminado.");
@@ -1686,6 +1733,7 @@
       el.textContent = `Base TAG: ${total} registro(s) · ${folders.length} carpeta(s)`;
     }
 
+    // Regla estricta: SOLO buscar en el tag.xlsx de la misma carpeta de la imagen PNG
     function resolveTagItems(rawTag, folder) {
       const normalizeTag = (t) => String(t || "").trim().toUpperCase().replace(/\s+/g, "");
       const normalizeFolder = (f) => String(f || "").trim().replace(/\\/g, "/").replace(/\/+/g, "/").toUpperCase();
@@ -1700,23 +1748,11 @@
         return foundKey ? bucket[foundKey] : null;
       };
 
-      const targetNorm = normalizeFolder(folder || currentSheetFolder);
-      if (targetNorm) {
-        const exactKey = Object.keys(folderTagDB).find((k) => normalizeFolder(k) === targetNorm);
-        if (exactKey) {
-          const hit = findInFolder(exactKey);
-          if (hit) return hit;
-        }
-      }
-      const globalHit = findInFolder("__GLOBAL__");
-      if (globalHit) return globalHit;
-
-      for (const k of Object.keys(folderTagDB)) {
-        if (normalizeFolder(k) === targetNorm || k === "__GLOBAL__") continue;
-        const anyHit = findInFolder(k);
-        if (anyHit) return anyHit;
-      }
-      return [];
+      const targetNorm = normalizeFolder(folder !== undefined ? folder : currentSheetFolder);
+      if (!targetNorm) return [];
+      const exactKey = Object.keys(folderTagDB).find((k) => normalizeFolder(k) === targetNorm);
+      if (!exactKey) return [];
+      return findInFolder(exactKey) || [];
     }
 
     async function handleLocalTagExcelUpload(event) {
@@ -1762,9 +1798,9 @@
           const item = {
             sam: samVal || "—",
             ubic: String(norm["UBICACION"] || norm["UBIC"] || norm["BODEGA"] || "Pendiente cruce SAP").trim(),
-            sap: String(norm["SAP"] || norm["MATERIAL SAP"] || norm["MATERIAL_SAP"] || "—").trim(),
-            stock: Number(norm["STOCK"] || 0) || 0,
-            desc: String(norm["DESCRIPCION"] || norm["DESC"] || `Cargado desde ${file.name}`).trim(),
+            sap: String(norm["MATERIAL"] || norm["SAP"] || norm["MATERIAL SAP"] || norm["MATERIAL_SAP"] || "—").trim(),
+            stock: Number(norm["CANTIDAD"] || norm["STOCK"] || 0) || 0,
+            desc: String(norm["TEXTO BREVE DE MATERIAL"] || norm["TEXTO BREVE"] || norm["DESCRIPCION"] || norm["DESC"] || `Cargado desde ${file.name}`).trim(),
             folio: folioVal || "—"
           };
 
@@ -1851,6 +1887,9 @@
       });
     }
 
+    // Cruce real en 2 pasos:
+    // 1) tag.xlsx de cada subcarpeta de Planos (TAG -> SAM)
+    // 2) inventario_sap.xlsx de la raíz Repuestos (SAM -> UBICACION, MATERIAL, TEXTO BREVE DE MATERIAL, CANTIDAD)
     async function loadFromDrive(notify = false) {
       const btn = document.getElementById("syncDriveBtn");
       const label = document.getElementById("syncDriveLabel");
@@ -1885,40 +1924,25 @@
         }
         if (!data.ok) throw new Error(data.error || "Respuesta inválida");
         drivePlanos = Array.isArray(data.planos) ? data.planos : [];
+
         const freshTagDB = {};
-        if (data.tags && typeof data.tags === "object") {
-          Object.keys(data.tags).forEach((k) => {
-            freshTagDB[k] = data.tags[k];
-          });
-        }
-        let xlsxVersions = {};
-        try {
-          xlsxVersions = JSON.parse(localStorage.getItem(CACHE_XLSX_VER_KEY) || "{}");
-        } catch {}
-        const nextXlsxVersions = { ...xlsxVersions };
+        const sapBySam = {};
+        const rawTagRows = [];
+        const normKey = (k) => String(k || "").trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        const normCode = (v) => String(v || "").trim().toUpperCase().replace(/\s+/g, "");
         let downloadedXlsxCount = 0;
-        let skippedXlsxCount = 0;
+
+        _lastSyncDebug = {
+          xlsxRecibidos: Array.isArray(data.tagFilesXlsx) ? data.tagFilesXlsx.length : 0,
+          xlsxProcesados: 0,
+          archivos: Array.isArray(data.tagFilesXlsx) ? data.tagFilesXlsx.map(x => `${x.subcarpeta || "(raíz)"}/${x.nombre}`) : []
+        };
 
         if (Array.isArray(data.tagFilesXlsx) && data.tagFilesXlsx.length > 0 && window.XLSX) {
           for (const f of data.tagFilesXlsx) {
-            const targetFolder = f.subcarpeta || "__GLOBAL__";
-            const fileKey = String(f.id || f.nombre || "");
-            const remoteUpdated = String(f.updated || "").trim();
-            const hasLocalBucket =
-              folderTagDB &&
-              folderTagDB[targetFolder] &&
-              Object.keys(folderTagDB[targetFolder]).length > 0;
-
-            if (remoteUpdated && xlsxVersions[fileKey] === remoteUpdated && hasLocalBucket) {
-              if (!freshTagDB[targetFolder]) freshTagDB[targetFolder] = {};
-              Object.keys(folderTagDB[targetFolder]).forEach((tagKey) => {
-                if (!freshTagDB[targetFolder][tagKey]) {
-                  freshTagDB[targetFolder][tagKey] = folderTagDB[targetFolder][tagKey];
-                }
-              });
-              skippedXlsxCount++;
-              continue;
-            }
+            const targetFolder = f.subcarpeta || "";
+            const fileNameLower = String(f.nombre || "").toLowerCase();
+            const isSapFile = /inventario_sap|sap|inventario/.test(fileNameLower) && f.source !== "planos";
 
             try {
               const xRes = await fetch(`${DRIVE_API_URL}?action=base64&id=${encodeURIComponent(f.id)}&_t=${Date.now()}`, {
@@ -1927,72 +1951,102 @@
               });
               if (!xRes.ok) continue;
               const xData = await xRes.json();
-              if (!xData.ok || !xData.dataUrl) continue;
-              const b64 = xData.dataUrl.split(",")[1];
+              const b64 = xData.data || (xData.dataUrl ? xData.dataUrl.split(",")[1] : "");
+              if (!xData.ok || !b64) continue;
               const wb = XLSX.read(b64, { type: "base64" });
-              const ws = wb.Sheets[wb.SheetNames[0]];
-              const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
-              if (!freshTagDB[targetFolder]) freshTagDB[targetFolder] = {};
+              let rows = [];
+              for (const sName of wb.SheetNames) {
+                const candidate = XLSX.utils.sheet_to_json(wb.Sheets[sName], { defval: "" });
+                if (candidate && candidate.length > 0) { rows = candidate; break; }
+              }
+              if (!rows.length) continue;
 
-              const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
-              const normKey = (k) => String(k || "").trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+              const headers = Object.keys(rows[0]);
 
-              rows.forEach((row) => {
-                const norm = {};
-                Object.keys(row).forEach((k) => { norm[normKey(k)] = row[k]; });
-                const tagVal = String(
-                  norm["TAG"] || norm["CODIGO"] || norm["COMPONENTE"] ||
-                  (headers[0] ? row[headers[0]] : "") || ""
-                ).trim().toUpperCase();
-                if (!tagVal) return;
-
-                const samVal = String(
-                  norm["NUMERO DE PARTE"] || norm["SAM"] || norm["N PARTE"] || norm["NO PARTE"] ||
-                  norm["PARTE"] || norm["REFERENCIA"] || (headers[1] ? row[headers[1]] : "") || "—"
-                ).trim();
-                const folioVal = String(
-                  norm["PAGINA DE REFERENCIA"] || norm["FOLIO"] || norm["PAGINA"] ||
-                  (headers[2] ? row[headers[2]] : "") || "—"
-                ).trim();
-
-                if (!freshTagDB[targetFolder][tagVal]) freshTagDB[targetFolder][tagVal] = [];
-                freshTagDB[targetFolder][tagVal].push({
-                  sam: samVal || "—",
-                  ubic: String(norm["UBICACION"] || norm["UBIC"] || norm["BODEGA"] || "Pendiente cruce SAP").trim(),
-                  sap: String(norm["SAP"] || norm["MATERIAL SAP"] || norm["MATERIAL_SAP"] || "—").trim(),
-                  stock: Number(norm["STOCK"] || 0) || 0,
-                  desc: String(norm["DESCRIPCION"] || norm["DESC"] || `Cargado desde Drive (${f.nombre})`).trim(),
-                  folio: folioVal || "—"
+              if (isSapFile) {
+                rows.forEach((row) => {
+                  const norm = {};
+                  Object.keys(row).forEach((k) => { norm[normKey(k)] = row[k]; });
+                  const samKey = normCode(
+                    norm["SAM"] || norm["NUMERO DE PARTE"] || norm["N PARTE"] || norm["NO PARTE"] ||
+                    norm["PARTE"] || norm["REFERENCIA"] || (headers[0] ? row[headers[0]] : "") || ""
+                  );
+                  if (!samKey) return;
+                  sapBySam[samKey] = {
+                    sap: String(norm["MATERIAL"] || norm["MATERIAL SAP"] || norm["SAP"] || "—").trim() || "—",
+                    ubic: String(norm["UBICACION"] || norm["UBIC"] || norm["BODEGA"] || "Pendiente cruce SAP").trim(),
+                    stock: Number(norm["CANTIDAD"] || norm["STOCK"] || 0) || 0,
+                    desc: String(norm["TEXTO BREVE DE MATERIAL"] || norm["TEXTO BREVE"] || norm["DESCRIPCION"] || norm["DESC"] || "").trim()
+                  };
                 });
-              });
-              if (remoteUpdated) nextXlsxVersions[fileKey] = remoteUpdated;
+              } else {
+                rows.forEach((row) => {
+                  const norm = {};
+                  Object.keys(row).forEach((k) => { norm[normKey(k)] = row[k]; });
+                  const tagVal = normCode(
+                    norm["TAG"] || norm["CODIGO"] || norm["COMPONENTE"] ||
+                    (headers[0] ? row[headers[0]] : "") || ""
+                  );
+                  if (!tagVal) return;
+
+                  const samVal = String(
+                    norm["NUMERO DE PARTE"] || norm["SAM"] || norm["N PARTE"] || norm["NO PARTE"] ||
+                    norm["PARTE"] || norm["REFERENCIA"] || (headers[1] ? row[headers[1]] : "") || "—"
+                  ).trim();
+                  const folioVal = String(
+                    norm["PAGINA DE REFERENCIA"] || norm["FOLIO"] || norm["PAGINA"] ||
+                    (headers[2] ? row[headers[2]] : "") || "—"
+                  ).trim();
+
+                  rawTagRows.push({
+                    targetFolder,
+                    fileName: f.nombre,
+                    tagVal,
+                    samVal: samVal || "—",
+                    folioVal: folioVal || "—"
+                  });
+                });
+              }
               downloadedXlsxCount++;
+              _lastSyncDebug.xlsxProcesados = downloadedXlsxCount;
             } catch (e) {
               console.warn("Error leyendo .xlsx desde Drive:", f.nombre, e);
             }
           }
+
+          rawTagRows.forEach((r) => {
+            if (!freshTagDB[r.targetFolder]) freshTagDB[r.targetFolder] = {};
+            if (!freshTagDB[r.targetFolder][r.tagVal]) freshTagDB[r.targetFolder][r.tagVal] = [];
+            const sapHit = sapBySam[normCode(r.samVal)] || null;
+            freshTagDB[r.targetFolder][r.tagVal].push({
+              sam: r.samVal,
+              ubic: sapHit ? sapHit.ubic : "Pendiente cruce SAP",
+              sap: sapHit ? sapHit.sap : "—",
+              stock: sapHit ? sapHit.stock : 0,
+              desc: sapHit ? sapHit.desc : `Cargado desde Drive (${r.fileName})`,
+              folio: r.folioVal
+            });
+          });
         }
+
         folderTagDB = freshTagDB;
-        try {
-          localStorage.setItem(CACHE_XLSX_VER_KEY, JSON.stringify(nextXlsxVersions));
-        } catch {}
+        await idbSetMeta(CACHE_TAGS_KEY, folderTagDB);
         try {
           localStorage.setItem(CACHE_TAGS_KEY, JSON.stringify(folderTagDB));
         } catch (quotaErr) {
-          console.warn("Base TAG supera el límite de localStorage (5MB); se mantiene en memoria.", quotaErr);
+          console.warn("Base TAG supera el límite de localStorage (5MB); queda respaldada en IndexedDB.", quotaErr);
         }
         updateTagDbStatus();
+        await idbSetMeta(CACHE_LIST_KEY, drivePlanos);
         try {
           localStorage.setItem(CACHE_LIST_KEY, JSON.stringify(drivePlanos));
         } catch (quotaErr) {
-          console.warn("Lista de planos supera el límite de localStorage.", quotaErr);
+          console.warn("Lista de planos supera el límite de localStorage; queda respaldada en IndexedDB.", quotaErr);
         }
         renderDriveTree();
         setConnectionStatus("Drive", "bg-emerald-400");
         if (notify) {
-          const xlsxMsg = (downloadedXlsxCount || skippedXlsxCount)
-            ? ` · Excel: ${downloadedXlsxCount} act., ${skippedXlsxCount} sin cambios`
-            : "";
+          const xlsxMsg = downloadedXlsxCount ? ` · Excel: ${downloadedXlsxCount} procesado(s)` : "";
           showToast(`Drive sincronizado: ${drivePlanos.length} plano(s)${xlsxMsg}.`);
         }
       } catch (err) {
@@ -2425,37 +2479,37 @@
       showToast(`Extraídas ${pdfExtractedRows.length} filas.`);
     }
 
-    function downloadExtractedExcel() {
-      if (!window.XLSX || pdfExtractedRows.length === 0) return;
-      const selectedCols = Array.from(document.querySelectorAll(".pdf-col-chk"))
-        .filter((c) => c.checked)
-        .map((c) => Number(c.dataset.col));
-      const data = pdfExtractedRows.map((r) => selectedCols.map((i) => r[i] || ""));
-      const ws = XLSX.utils.aoa_to_sheet(data);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Datos");
-      XLSX.writeFile(wb, "listado_extraido.xlsx");
-    }
-
-    window.addEventListener("DOMContentLoaded", () => {
+    window.addEventListener("DOMContentLoaded", async () => {
       initPWA();
       setupPinchZoom();
       updateCacheCount();
       currentAuthUser = getSavedSession();
       applyAuthPermissions();
       try {
-        const savedTags = localStorage.getItem(CACHE_TAGS_KEY);
-        if (savedTags) folderTagDB = JSON.parse(savedTags);
+        const idbTags = await idbGetMeta(CACHE_TAGS_KEY);
+        if (idbTags && typeof idbTags === "object") {
+          folderTagDB = idbTags;
+        } else {
+          const savedTags = localStorage.getItem(CACHE_TAGS_KEY);
+          if (savedTags) folderTagDB = JSON.parse(savedTags);
+        }
       } catch {}
       updateTagDbStatus();
 
       try {
-        const savedPlanos = localStorage.getItem(CACHE_LIST_KEY);
-        if (savedPlanos) {
-          drivePlanos = JSON.parse(savedPlanos);
+        const idbPlanos = await idbGetMeta(CACHE_LIST_KEY);
+        if (Array.isArray(idbPlanos) && idbPlanos.length > 0) {
+          drivePlanos = idbPlanos;
           renderDriveTree();
-          if (drivePlanos.length > 0) {
-            setConnectionStatus("Caché local", "bg-amber-400");
+          setConnectionStatus("Caché local", "bg-amber-400");
+        } else {
+          const savedPlanos = localStorage.getItem(CACHE_LIST_KEY);
+          if (savedPlanos) {
+            drivePlanos = JSON.parse(savedPlanos);
+            renderDriveTree();
+            if (drivePlanos.length > 0) {
+              setConnectionStatus("Caché local", "bg-amber-400");
+            }
           }
         }
       } catch {}
