@@ -175,8 +175,1032 @@
   </style>
 </head>
 <body class="h-screen w-screen flex flex-col font-sans bg-surface-950 text-slate-200 selection:bg-sky-500/30">
-  <!-- El DOM, estilos y modales se conservan sin cambios respecto a index_6.html -->
+
+  <header class="h-12 w-full bg-[#12161c] border-b border-[#2e3644] px-3 flex items-center justify-between gap-2 shrink-0 sticky top-0 z-30">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <button onclick="toggleDrawer()" aria-label="Abrir menú" class="w-8 h-8 rounded-md bg-surface-800 hover:bg-surface-700 border border-[#2e3644] flex items-center justify-center text-slate-200 transition shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+      </button>
+
+      <button onclick="showHomeScreen()" title="Volver a Inicio" class="flex items-center gap-2 min-w-0 hover:opacity-90 transition text-left">
+        <span class="hidden sm:inline-flex items-center bg-white/95 rounded px-1.5 py-0.5 shrink-0">
+          <img src="SW_LOGO_2COL.png" alt="Smurfit Westrock" class="h-5 w-auto object-contain block" />
+        </span>
+        <span class="hidden sm:inline text-slate-600">|</span>
+        <div class="min-w-0 leading-tight">
+          <div id="activeSheetTitle" class="text-sm font-semibold text-slate-100 truncate">Planos Interactivos</div>
+          <div id="activeSheetMeta" class="hidden text-[10px] font-mono text-slate-400 truncate">Inicio</div>
+        </div>
+      </button>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="btnBackHome" onclick="showHomeScreen()" class="hidden px-2.5 py-1 rounded-md bg-surface-800 hover:bg-surface-700 border border-[#2e3644] text-[11px] font-medium text-slate-200 transition">
+        Inicio
+      </button>
+
+      <span id="connIndicator" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-300 px-2 py-1 rounded bg-surface-950 border border-[#2e3644]">
+        <span id="connDot" class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+        <span id="connText">Sin sincronizar</span>
+      </span>
+
+      <span class="hidden md:inline-flex items-center text-[11px] font-mono text-slate-400 px-2 py-1 rounded bg-surface-950 border border-[#2e3644]">
+        <span id="headerCacheText">Caché: 0</span>
+      </span>
+
+      <span class="hidden lg:inline-flex items-center text-[11px] font-medium text-slate-300 px-2 py-1 rounded bg-surface-950 border border-[#2e3644]">
+        Planta Lampa
+      </span>
+
+      <div id="zoomControls" class="hidden flex items-center bg-surface-950 border border-[#2e3644] rounded-md overflow-hidden">
+        <button onclick="changeZoom(-0.2)" title="Alejar" class="px-2.5 py-1 text-slate-300 hover:bg-surface-800 font-mono text-sm leading-none">−</button>
+        <button onclick="resetZoom()" id="zoomLabel" title="Restablecer 100%" class="px-2 py-1 text-xs font-mono text-slate-200 hover:bg-surface-800 border-x border-[#2e3644] min-w-[46px] text-center leading-none">100%</button>
+        <button onclick="changeZoom(0.2)" title="Acercar" class="px-2.5 py-1 text-slate-300 hover:bg-surface-800 font-mono text-sm leading-none">+</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="drawerBackdrop" onclick="toggleDrawer(false)" class="hidden fixed inset-0 bg-black/60 z-40"></div>
+
+  <aside id="sideDrawer" class="fixed top-0 left-0 h-full w-72 sm:w-80 bg-[#12161c] border-r border-[#2e3644] z-50 flex flex-col -translate-x-full shadow-2xl">
+    <div class="h-12 px-3.5 border-b border-[#2e3644] flex items-center justify-between shrink-0">
+      <span class="text-xs font-semibold uppercase tracking-wider text-slate-200">MENÚ · PLANOS INTERACTIVOS</span>
+      <button onclick="toggleDrawer(false)" aria-label="Cerrar menú" class="w-7 h-7 rounded hover:bg-surface-800 text-slate-400 hover:text-slate-100 flex items-center justify-center text-lg leading-none">&times;</button>
+    </div>
+
+    <div class="grid grid-cols-3 border-b border-[#2e3644] bg-surface-950 shrink-0">
+      <button id="menuTabPlanos" onclick="switchMenuTab('planos')" class="py-2.5 text-xs font-semibold border-b-2 border-slate-200 text-slate-100 transition">
+        Repuestos
+      </button>
+      <button id="menuTabPlanosCompletos" onclick="switchMenuTab('planos_completos')" class="py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">
+        Planos
+      </button>
+      <button id="menuTabConfig" onclick="switchMenuTab('config')" class="py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">
+        Configuración
+      </button>
+    </div>
+
+    <div id="menuPanelPlanos" class="flex-1 overflow-y-auto p-3 space-y-3">
+      <div>
+        <div class="flex items-center justify-between px-1.5 mb-1.5">
+          <span class="text-[10px] font-mono uppercase tracking-wider text-slate-500">Carpetas de Drive</span>
+          <span id="driveCountLabel" class="text-[10px] font-mono text-slate-500">0</span>
+        </div>
+        <div id="driveTreeContainer" class="space-y-0.5 text-xs text-slate-300">
+          <p class="text-[11px] text-slate-500 px-1.5 py-2">Sincroniza con Drive desde Configuración para ver las carpetas.</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="menuPanelPlanosCompletos" class="hidden flex-1 overflow-y-auto p-3 space-y-3">
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400 truncate">Planos Eléctricos y Mecánicos</span>
+          <span id="planosCompletosCountLabel" class="text-[10px] font-mono text-amber-400 shrink-0">0</span>
+        </div>
+
+        <div class="text-[10px] font-mono text-slate-500 truncate" id="pt-sync-status">Sin sincronizar</div>
+
+        <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" onclick="PT.syncDrive(false)" title="Sincronizar planos" class="px-2 py-1.5 rounded-md bg-surface-800 hover:bg-surface-700 border border-[#2e3644] text-[10px] font-semibold text-slate-200 transition">
+            🔄 Sync
+          </button>
+          <button type="button" onclick="PT.downloadAllCatalog()" title="Descargar catálogo offline" class="px-2 py-1.5 rounded-md bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-[10px] font-semibold text-sky-300 transition">
+            ⬇️ Catálogo
+          </button>
+          <button type="button" onclick="PT.openBatchPrintModal()" title="Imprimir hoja QR" class="px-2 py-1.5 rounded-md bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-[10px] font-semibold text-amber-300 transition">
+            🖨️ Hoja QR
+          </button>
+        </div>
+
+        <div class="relative">
+          <input id="pt-search-input" type="text" oninput="PT.render()" placeholder="Buscar plano, código o carpeta..."
+                 class="w-full bg-surface-950 border border-[#2e3644] rounded-md pl-2.5 pr-7 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500" />
+          <button type="button" id="pt-clear-search" onclick="document.getElementById('pt-search-input').value=''; PT.render();"
+                  class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-[11px] font-bold">✕</button>
+        </div>
+
+        <div class="flex items-center gap-1 overflow-x-auto pb-0.5">
+          <button type="button" onclick="PT.setTypeFilter('all')" id="pt-flt-all" class="px-2 py-1 rounded text-[10px] font-semibold bg-amber-500 text-slate-950 shrink-0">Todos</button>
+          <button type="button" onclick="PT.setTypeFilter('electrico')" id="pt-flt-electrico" class="px-2 py-1 rounded text-[10px] font-semibold bg-surface-800 text-slate-300 hover:bg-surface-700 shrink-0">⚡ Eléc.</button>
+          <button type="button" onclick="PT.setTypeFilter('mecanico')" id="pt-flt-mecanico" class="px-2 py-1 rounded text-[10px] font-semibold bg-surface-800 text-slate-300 hover:bg-surface-700 shrink-0">⚙️ Mec.</button>
+          <button type="button" onclick="PT.setTypeFilter('excel')" id="pt-flt-excel" class="px-2 py-1 rounded text-[10px] font-semibold bg-surface-800 text-slate-300 hover:bg-surface-700 shrink-0">📊 Excel</button>
+        </div>
+
+        <select id="pt-area-filter" onchange="PT.render()" class="w-full bg-surface-950 border border-[#2e3644] rounded-md px-2 py-1.5 text-[11px] text-slate-200 focus:outline-none focus:border-amber-500">
+          <option value="all">Todas las áreas</option>
+        </select>
+
+        <div class="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-[#2e3644]/70">
+          <button type="button" onclick="PT.chooseLocalRootFolder(true)" id="pt-local-folder-btn" class="text-sky-400 hover:text-sky-300 font-medium truncate max-w-[140px]">📁 Carpeta local</button>
+          <button type="button" onclick="PT.toggleAllFolders()" id="pt-toggle-folders-btn" class="text-amber-400 hover:text-amber-300 font-medium shrink-0">Expandir todas</button>
+        </div>
+      </div>
+
+      <div id="planosCompletosTreeContainer" class="space-y-1.5 text-xs text-slate-300 pb-4">
+        <p class="text-[11px] text-slate-500 px-1.5 py-2">Pulsa Sync para cargar los planos eléctricos y mecánicos.</p>
+      </div>
+    </div>
+
+    <div id="menuPanelConfig" class="hidden flex-1 overflow-y-auto p-3 space-y-4">
+      <div class="space-y-1.5">
+        <div class="text-[10px] font-mono uppercase tracking-wider text-slate-500 px-1">Aplicación (PWA)</div>
+        <button id="installAppBtn" onclick="promptInstallApp()" class="hidden w-full px-3 py-2 rounded-md bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/40 text-xs font-semibold text-sky-200 flex items-center justify-between transition">
+          <span>Instalar app en el dispositivo</span>
+          <svg class="w-3.5 h-3.5 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+          </svg>
+        </button>
+        <div id="pwaStatusRow" class="px-2.5 py-1.5 rounded-md bg-surface-950 border border-[#2e3644] text-[10px] font-mono text-slate-400 flex items-center justify-between">
+          <span>Versión instalable</span>
+          <span id="pwaStatusBadge" class="text-slate-300">Web</span>
+        </div>
+      </div>
+
+      <div class="space-y-1.5 pt-2 border-t border-[#2e3644]/70">
+        <div class="text-[10px] font-mono uppercase tracking-wider text-slate-500 px-1">Datos y Drive</div>
+        <button id="syncDriveBtn" onclick="loadFromDrive(true)" class="w-full px-3 py-2 rounded-md bg-surface-800 hover:bg-surface-700 border border-[#2e3644] text-xs font-medium text-slate-100 flex items-center justify-between transition disabled:opacity-50">
+          <span id="syncDriveLabel">Sincronizar con Drive</span>
+          <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+        </button>
+
+        <button type="button" onclick="exportAuditInventoryExcel()" class="w-full px-3 py-2 rounded-md bg-sky-600/15 hover:bg-sky-600/25 border border-sky-500/40 text-xs font-semibold text-sky-300 flex items-center justify-between transition">
+          <span>Generar inventario</span>
+          <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+          </svg>
+        </button>
+        <div id="tagDbStatusText" class="text-[10px] font-mono text-slate-400 px-1">Base TAG: 0 registros</div>
+      </div>
+
+      <div class="space-y-1.5 pt-2 border-t border-[#2e3644]/70">
+        <div class="text-[10px] font-mono uppercase tracking-wider text-slate-500 px-1">Lectura de TAGs y JSON</div>
+        <button onclick="openPdfExtractor()" class="w-full px-3 py-2 rounded-md bg-sky-600/15 hover:bg-sky-600/25 border border-sky-500/40 text-xs font-semibold text-sky-200 flex items-center justify-between transition">
+          <span>Extractor de PDF (Planos y Excel)</span>
+          <svg class="w-3.5 h-3.5 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+          </svg>
+        </button>
+
+        <button id="aiScanBtn" onclick="detectTagsWithGemini()" class="w-full px-3 py-2 rounded-md bg-surface-850 hover:bg-surface-800 border border-[#2e3644] text-xs font-medium text-slate-200 flex items-center justify-between transition disabled:opacity-50">
+          <span id="aiScanLabel">Detectar TAGs con IA</span>
+          <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
+          </svg>
+        </button>
+
+        <button onclick="startAddTagMode()" class="w-full px-3 py-2 rounded-md bg-surface-850 hover:bg-surface-800 border border-[#2e3644] text-xs font-medium text-slate-200 flex items-center justify-between transition">
+          <span>Agregar TAG manual</span>
+          <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+          </svg>
+        </button>
+
+        <button onclick="exportCurrentSheetJSON()" class="w-full px-3 py-2 rounded-md bg-surface-850 hover:bg-surface-800 border border-[#2e3644] text-xs font-medium text-slate-200 flex items-center justify-between transition">
+          <span>Guardar / Exportar JSON</span>
+          <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+          </svg>
+        </button>
+
+        <label class="w-full px-3 py-2 rounded-md bg-surface-950 border border-[#2e3644] text-xs text-slate-200 flex items-center justify-between cursor-pointer select-none">
+          <span>Mostrar zonas de botones</span>
+          <input id="toggleHighlightCheck" type="checkbox" onchange="toggleHighlight(this.checked)" class="accent-sky-400 w-3.5 h-3.5 rounded cursor-pointer" />
+        </label>
+      </div>
+
+      <div class="space-y-1.5 pt-2 border-t border-[#2e3644]/70">
+        <div class="flex items-center justify-between px-1">
+          <span class="text-[10px] font-mono uppercase tracking-wider text-slate-500">Caché offline</span>
+          <span id="cacheStatusText" class="text-[10px] font-mono text-slate-400">0 imágenes</span>
+        </div>
+        <button onclick="clearOfflineCache()" class="w-full px-3 py-2 rounded-md bg-surface-950 hover:bg-surface-800 border border-[#2e3644] text-xs text-slate-300 hover:text-white transition text-left">
+          Limpiar caché de imágenes
+        </button>
+        <button onclick="forceAppUpdate()" class="w-full px-3 py-2 rounded-md bg-sky-600/15 hover:bg-sky-600/25 border border-sky-500/40 text-xs font-semibold text-sky-200 transition text-left">
+          Forzar actualización de app
+        </button>
+        <p class="text-[10px] text-slate-500 px-1 leading-relaxed">
+          Las imágenes abiertas desde Drive se guardan en IndexedDB para funcionar sin internet o con mala señal.
+        </p>
+      </div>
+
+      <div class="pt-2 border-t border-[#2e3644]/70 px-1 text-[10px] text-slate-500 font-mono leading-relaxed">
+        Tip: Shift + clic sobre el plano copia coordenadas %. ESC cierra ventanas.
+      </div>
+    </div>
+
+    <div id="authUserFooter" class="hidden p-3 border-t border-[#2e3644] bg-surface-950 flex items-center justify-between gap-2 shrink-0">
+      <div class="min-w-0">
+        <div id="authUserName" class="text-xs font-semibold text-white truncate">Usuario</div>
+        <div id="authUserRole" class="text-[10px] font-mono text-sky-400">LECTURA</div>
+      </div>
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="btnAdminUsers" onclick="openAdminUsersModal()" title="Administrar usuarios" class="hidden px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-[10px] font-semibold text-amber-300">Usuarios</button>
+        <button onclick="openChangePasswordModal(false)" title="Cambiar clave" class="px-2 py-1 rounded bg-surface-800 hover:bg-surface-700 border border-[#2e3644] text-[10px] text-slate-200">Clave</button>
+        <button onclick="logoutSession()" title="Cerrar sesión" class="px-2 py-1 rounded bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-[10px] text-rose-300">Salir</button>
+      </div>
+    </div>
+  </aside>
+
+  <section id="homeScreen" class="flex-1 w-full overflow-y-auto blueprint-bg flex flex-col justify-between relative">
+    <svg class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.06]" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#93c5fd" stroke-width="1">
+      <rect x="60" y="420" width="260" height="190"/>
+      <rect x="90" y="450" width="120" height="130"/>
+      <circle cx="265" cy="515" r="32"/>
+      <circle cx="265" cy="515" r="14"/>
+      <line x1="20" y1="515" x2="350" y2="515" stroke-dasharray="6 4"/>
+      <rect x="860" y="90" width="280" height="170"/>
+      <line x1="890" y1="120" x2="1110" y2="120"/>
+      <line x1="890" y1="160" x2="1040" y2="160"/>
+      <circle cx="1070" cy="195" r="36"/>
+      <circle cx="1070" cy="195" r="12"/>
+      <circle cx="130" cy="130" r="24"/>
+      <line x1="96" y1="130" x2="164" y2="130"/>
+      <line x1="130" y1="96" x2="130" y2="164"/>
+    </svg>
+
+    <div class="relative z-10 flex-1 w-full flex flex-col items-center justify-center px-4 py-10">
+      <div class="flex items-center justify-center mb-5">
+        <div class="bg-white/95 px-5 py-3 rounded-xl shadow-lg border border-white/20">
+          <img src="SW_LOGO_2COL.png" alt="Smurfit Westrock" class="h-14 sm:h-16 w-auto object-contain block" />
+        </div>
+      </div>
+
+      <h1 class="text-3xl sm:text-5xl font-extrabold text-white tracking-tight text-center mb-2">
+        PLANOS INTERACTIVOS
+      </h1>
+      <p class="text-sm sm:text-base text-slate-300 text-center mb-4">
+        Visor de Planos &amp; Catálogo de Repuestos SAP
+      </p>
+
+      <div class="flex flex-wrap items-center justify-center gap-2 mb-8">
+        <span class="px-2.5 py-0.5 rounded border border-[#2e3644] bg-[#12161c]/80 text-[10px] font-mono uppercase tracking-wider text-slate-300">PWA OFFLINE READY</span>
+        <span class="text-slate-600 text-xs">·</span>
+        <span class="px-2.5 py-0.5 rounded border border-[#2e3644] bg-[#12161c]/80 text-[10px] font-mono uppercase tracking-wider text-slate-300">DRIVE SYNC</span>
+        <span class="text-slate-600 text-xs">·</span>
+        <span class="px-2.5 py-0.5 rounded border border-[#2e3644] bg-[#12161c]/80 text-[10px] font-mono uppercase tracking-wider text-slate-300">BASE SAP CONECTADA</span>
+      </div>
+
+      <div class="w-full max-w-3xl grid grid-cols-1 sm:grid-cols-2 gap-3 mb-7">
+        <button onclick="openMenuTab('planos')" class="w-full group px-5 py-4 rounded-xl bg-[#12161c]/90 hover:bg-surface-850 border border-sky-400/35 hover:border-sky-400/70 transition flex items-center gap-4 text-left shadow-xl">
+          <div class="w-12 h-12 rounded-lg bg-sky-500/10 border border-sky-400/30 flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6 text-sky-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="text-base font-bold text-white tracking-wide group-hover:text-sky-300 transition">EXPLORAR REPUESTOS</div>
+            <div class="text-xs text-slate-400">Acceder al árbol de carpetas y láminas de Drive</div>
+            <div id="homeDriveCountBadge" class="inline-block mt-1.5 px-2 py-0.5 rounded bg-surface-950 border border-[#2e3644] text-[10px] font-mono text-slate-300">0 láminas en Drive</div>
+          </div>
+        </button>
+
+        <button onclick="openMenuTab('planos_completos')" class="w-full group px-5 py-4 rounded-xl bg-[#12161c]/90 hover:bg-surface-850 border border-amber-400/35 hover:border-amber-400/70 transition flex items-center gap-4 text-left shadow-xl">
+          <div class="w-12 h-12 rounded-lg bg-amber-500/10 border border-amber-400/30 flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6 text-amber-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="text-base font-bold text-white tracking-wide group-hover:text-amber-300 transition">EXPLORAR PLANOS</div>
+            <div class="text-xs text-slate-400">Planos eléctricos, mecánicos y tablas Excel</div>
+            <div id="homePlanosCompletosCountBadge" class="inline-block mt-1.5 px-2 py-0.5 rounded bg-surface-950 border border-[#2e3644] text-[10px] font-mono text-slate-300">0 archivos en Drive</div>
+          </div>
+        </button>
+      </div>
+
+      <div class="w-full max-w-3xl grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button onclick="openLastSheet()" class="p-4 rounded-lg bg-[#12161c]/85 hover:bg-surface-850 border border-[#2e3644] hover:border-slate-500 transition text-left">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="w-2 h-2 rounded-full bg-sky-400 shrink-0"></span>
+            <span class="text-xs font-semibold text-white">Último Plano Abierto</span>
+          </div>
+          <p id="lastOpenedLabel" class="text-[11px] text-slate-400 truncate">Ninguno aún</p>
+        </button>
+
+        <button onclick="loadFromDrive(true)" class="p-4 rounded-lg bg-[#12161c]/85 hover:bg-surface-850 border border-[#2e3644] hover:border-slate-500 transition text-left">
+          <div class="flex items-center gap-2 mb-1">
+            <svg class="w-3.5 h-3.5 text-sky-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+            </svg>
+            <span class="text-xs font-semibold text-white">Sincronizar Drive</span>
+          </div>
+          <p class="text-[11px] text-slate-400">Actualizar datos y coordenadas</p>
+        </button>
+      </div>
+    </div>
+
+    <footer class="relative z-10 w-full px-4 py-3 text-center text-[11px] text-slate-500 font-mono border-t border-[#2e3644]/50 bg-surface-950/70 shrink-0">
+      Smurfit Westrock · Área de Mantenimiento · Componentes SAP Indexados
+    </footer>
+  </section>
+
+  <div id="addTagBanner" class="hidden w-full bg-sky-950/90 border-b border-sky-500/40 px-3 py-1.5 flex items-center justify-between gap-2 text-xs text-sky-200 font-mono shrink-0 z-20">
+    <span>Modo agregar TAG: haz clic en el plano donde va el componente (ESC cancela)</span>
+    <button onclick="cancelAddTagMode()" class="px-2 py-0.5 rounded bg-sky-900/70 hover:bg-sky-800 border border-sky-500/40 text-[11px] font-sans font-medium text-sky-100 transition shrink-0">
+      Cancelar
+    </button>
+  </div>
+
+  <main id="canvasViewport" class="hidden flex-1 w-full overflow-auto p-2 sm:p-3 flex bg-surface-950">
+    <div id="sheetStage" class="sheet-wrapper rounded-sm overflow-hidden">
+      <div id="sheetContainer" class="w-full h-full relative bg-[#12161c]">
+        <img id="activeSheetImg" src="" alt="Plano seleccionado"
+             crossorigin="anonymous"
+             class="w-full h-full object-contain block select-none pointer-events-none hidden"
+             onload="this.classList.remove('hidden'); document.getElementById('emptySheetState').classList.add('hidden'); document.getElementById('hotspotsLayer').classList.remove('hidden'); syncSheetAspectRatio(this);"
+             onerror="this.classList.add('hidden'); document.getElementById('emptySheetState').classList.remove('hidden'); document.getElementById('hotspotsLayer').classList.add('hidden');" />
+        <div id="emptySheetState" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-[#12161c] text-slate-300 border border-dashed border-[#2e3644] m-4 rounded-lg">
+          <p class="text-sm font-semibold text-slate-100 mb-1">Selecciona un plano desde el menú</p>
+          <p class="text-xs text-slate-400 max-w-md">Abre el menú lateral y sincroniza con Drive para ver las carpetas y láminas disponibles.</p>
+        </div>
+        <div id="hotspotsLayer" class="absolute inset-0 hidden z-30 pointer-events-auto"></div>
+      </div>
+    </div>
+  </main>
+
+  <div id="sapModal" class="hidden fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm" onclick="handleBackdropClick(event)">
+    <div class="modal-animate bg-[#12161c] border border-[#2e3644] rounded-xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-3.5 bg-surface-850 border-b border-[#2e3644] flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <h2 id="modalTagTitle" class="text-2xl font-bold font-mono text-white tracking-tight">TAG</h2>
+          <span id="modalStockBadge" class="px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+            En Stock
+          </span>
+        </div>
+        <button onclick="closeModal()" aria-label="Cerrar" class="w-8 h-8 rounded-md bg-surface-800 hover:bg-surface-700 text-slate-300 hover:text-white flex items-center justify-center text-lg leading-none transition">&times;</button>
+      </div>
+      <div id="modalBody" class="p-4 space-y-3 overflow-y-auto"></div>
+      <div class="px-5 py-2.5 bg-surface-950 border-t border-[#2e3644] flex justify-end">
+        <button onclick="closeModal()" class="px-3.5 py-1.5 rounded-md bg-surface-800 hover:bg-surface-700 text-xs font-semibold text-white transition">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="addTagModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm" onclick="if (event.target.id === 'addTagModal') closeAddTagModal()">
+    <div class="modal-animate bg-[#12161c] border border-[#2e3644] rounded-xl w-full max-w-sm shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 bg-surface-850 border-b border-[#2e3644] flex items-center justify-between gap-2">
+        <h3 class="text-sm font-semibold text-white">Agregar TAG manual</h3>
+        <button onclick="closeAddTagModal()" aria-label="Cerrar" class="w-7 h-7 rounded hover:bg-surface-800 text-slate-400 hover:text-white flex items-center justify-center text-lg leading-none">&times;</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <p id="addTagCoordsLabel" class="text-[11px] font-mono text-slate-400">Posición: —</p>
+        <div>
+          <label for="addTagInput" class="block text-[11px] text-slate-300 mb-1">Código del TAG</label>
+          <input id="addTagInput" type="text" placeholder="Ej: KA3S, BQ1L, SQ2C"
+                 class="w-full px-3 py-2 rounded-md bg-surface-950 border border-[#2e3644] focus:border-sky-400 focus:outline-none text-sm font-mono uppercase text-white placeholder-slate-600" />
+        </div>
+      </div>
+      <div class="px-4 py-2.5 bg-surface-950 border-t border-[#2e3644] flex justify-end gap-2">
+        <button onclick="closeAddTagModal()" class="px-3 py-1.5 rounded-md bg-surface-800 hover:bg-surface-700 text-xs font-medium text-slate-200 transition">Cancelar</button>
+        <button onclick="confirmAddManualTag()" class="px-3 py-1.5 rounded-md bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white transition">Agregar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pdfExtractorModal" class="hidden fixed inset-0 z-[110] flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-sm" onclick="if (event.target.id === 'pdfExtractorModal') closePdfExtractor()">
+    <div class="modal-animate bg-[#12161c] border border-[#2e3644] rounded-xl w-full max-w-5xl max-h-[94vh] shadow-2xl overflow-hidden flex flex-col">
+      <div class="px-4 py-3 bg-surface-850 border-b border-[#2e3644] flex items-center justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <h3 class="text-sm sm:text-base font-bold text-white truncate">Extractor de PDF — Planos PNG HD &amp; Listado Excel</h3>
+          <p class="text-[11px] text-slate-400 font-mono truncate">Sube un PDF técnico para exportar láminas en PNG de alta calidad y tablas de N° de parte a .xlsx</p>
+        </div>
+        <button onclick="closePdfExtractor()" aria-label="Cerrar" class="w-8 h-8 rounded-md bg-surface-800 hover:bg-surface-700 text-slate-300 hover:text-white flex items-center justify-center text-lg leading-none transition shrink-0">&times;</button>
+      </div>
+
+      <div class="px-4 py-3 bg-surface-950 border-b border-[#2e3644] flex flex-wrap items-center gap-3 shrink-0">
+        <label class="px-3 py-2 rounded-md bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white cursor-pointer transition inline-flex items-center gap-2">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+          </svg>
+          <span>Cargar PDF</span>
+          <input id="pdfFileInput" type="file" accept="application/pdf" class="hidden" onchange="handlePdfFileSelected(event)" />
+        </label>
+
+        <span id="pdfFileInfo" class="text-[11px] font-mono text-slate-400 truncate max-w-[260px]">Ningún PDF cargado</span>
+
+        <div class="flex items-center gap-2 ml-auto flex-wrap">
+          <label class="text-[11px] text-slate-400 font-mono">Calidad PNG:</label>
+          <select id="pdfScaleSelect" class="px-2 py-1.5 rounded bg-surface-900 border border-[#2e3644] text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-400">
+            <option value="2">2× (Rápido)</option>
+            <option value="3" selected>3× (Alta calidad)</option>
+            <option value="4">4× (Ultra HD)</option>
+          </select>
+
+          <button id="btnExportSelectedPng" onclick="exportSelectedPagesToPng()" disabled class="px-3 py-1.5 rounded-md bg-surface-800 hover:bg-surface-700 border border-[#2e3644] text-xs font-medium text-slate-100 transition disabled:opacity-40">
+            Descargar PNGs marcados
+          </button>
+
+          <button id="btnExtractTable" onclick="extractTablesFromSelectedPages()" disabled class="px-3 py-1.5 rounded-md bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-xs font-semibold text-emerald-300 transition disabled:opacity-40">
+            Extraer tabla a Excel
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 border-b border-[#2e3644] bg-[#12161c] shrink-0">
+        <button id="pdfTabPages" onclick="switchPdfTab('pages')" class="py-2 text-xs font-semibold border-b-2 border-sky-400 text-sky-300 transition">
+          1. Páginas del PDF (Planos PNG)
+        </button>
+        <button id="pdfTabExcel" onclick="switchPdfTab('excel')" class="py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">
+          2. Columnas y Exportación Excel (.xlsx)
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 bg-surface-950">
+        <div id="pdfPanelPages" class="space-y-3">
+          <div id="pdfPagesToolbar" class="hidden flex items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
+            <span id="pdfSelectedCount">0 páginas marcadas</span>
+            <div class="flex gap-2">
+              <button onclick="toggleAllPdfPages(true)" class="px-2 py-1 rounded bg-surface-800 hover:bg-surface-700 text-slate-200">Marcar todas</button>
+              <button onclick="toggleAllPdfPages(false)" class="px-2 py-1 rounded bg-surface-800 hover:bg-surface-700 text-slate-200">Desmarcar</button>
+            </div>
+          </div>
+          <div id="pdfPagesGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+            <div class="col-span-full py-12 text-center text-xs text-slate-500 border border-dashed border-[#2e3644] rounded-lg">
+              Carga un archivo PDF para ver las miniaturas de sus páginas y elegir cuáles exportar.
+            </div>
+          </div>
+        </div>
+
+        <div id="pdfPanelExcel" class="hidden space-y-3">
+          <div id="pdfColumnsBox" class="p-3 rounded-lg bg-[#12161c] border border-[#2e3644] space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-white">Selecciona solo las columnas que necesitas:</span>
+              <button id="btnDownloadXlsx" onclick="downloadExtractedExcel()" disabled class="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition disabled:opacity-40">
+                Descargar Excel (.xlsx)
+              </button>
+            </div>
+            <div id="pdfColumnCheckboxes" class="flex flex-wrap gap-2 text-xs text-slate-300">
+              <span class="text-[11px] text-slate-500">Marca las páginas con listado en la pestaña 1 y pulsa "Extraer tabla a Excel".</span>
+            </div>
+          </div>
+
+          <div class="rounded-lg border border-[#2e3644] bg-[#12161c] overflow-x-auto max-h-[45vh]">
+            <table class="w-full text-left border-collapse text-xs font-mono">
+              <thead id="pdfTableHead" class="bg-surface-850 text-slate-200 sticky top-0"></thead>
+              <tbody id="pdfTableBody" class="divide-y divide-[#2e3644]/60 text-slate-300">
+                <tr><td class="p-6 text-center text-slate-500 font-sans">Sin datos extraídos aún.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[260] px-3.5 py-2 rounded-md bg-surface-850 border border-[#2e3644] text-slate-100 text-xs font-mono shadow-xl flex items-center gap-2">
+    <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+    <span id="toastText">Listo</span>
+  </div>
+
+  <div id="authLoginOverlay" class="fixed inset-0 z-[200] bg-[#0b0e12] flex items-center justify-center p-4 blueprint-bg">
+    <div class="w-full max-w-sm bg-[#12161c] border border-[#2e3644] rounded-2xl shadow-2xl p-6 space-y-5">
+      <div class="flex flex-col items-center text-center space-y-2">
+        <div class="bg-white/95 px-4 py-2 rounded-xl shadow border border-white/20">
+          <img src="SW_LOGO_2COL.png" alt="Smurfit Westrock" class="h-10 w-auto object-contain block" />
+        </div>
+        <h2 class="text-xl font-extrabold text-white tracking-tight">INFORMACIÓN TÉCNICA</h2>
+        <p class="text-xs text-slate-400">Inicia sesión para acceder a planos y repuestos</p>
+      </div>
+      <form onsubmit="submitLoginForm(event)" class="space-y-3">
+        <div>
+          <label for="loginUserInput" class="block text-[11px] font-medium text-slate-300 mb-1">Usuario</label>
+          <input id="loginUserInput" type="text" autocomplete="username" required placeholder="Ej: admin"
+                 class="w-full px-3 py-2.5 rounded-lg bg-surface-950 border border-[#2e3644] focus:border-sky-400 focus:outline-none text-sm text-white" />
+        </div>
+        <div>
+          <label for="loginPassInput" class="block text-[11px] font-medium text-slate-300 mb-1">Contraseña</label>
+          <input id="loginPassInput" type="password" autocomplete="current-password" required placeholder="••••••••"
+                 class="w-full px-3 py-2.5 rounded-lg bg-surface-950 border border-[#2e3644] focus:border-sky-400 focus:outline-none text-sm text-white" />
+        </div>
+        <div id="loginErrorMsg" class="hidden rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300"></div>
+        <button id="loginSubmitBtn" type="submit" class="w-full py-2.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-sm font-bold text-white transition disabled:opacity-50">
+          Ingresar
+        </button>
+      </form>
+      <p class="text-[10px] text-center text-slate-500 font-mono">Acceso auditado · Bloqueo tras 5 intentos fallidos</p>
+    </div>
+  </div>
+
+  <div id="changePassModal" class="hidden fixed inset-0 z-[210] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-[#12161c] border border-[#2e3644] rounded-2xl shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white">Cambiar contraseña</h3>
+        <button id="closeChangePassBtn" onclick="closeChangePasswordModal()" class="text-slate-400 hover:text-white text-lg leading-none">&times;</button>
+      </div>
+      <p id="changePassHint" class="text-xs text-amber-300 hidden">Por seguridad, debes cambiar tu contraseña temporal antes de continuar.</p>
+      <form onsubmit="submitChangePasswordForm(event)" class="space-y-3">
+        <input id="cpOldInput" type="password" autocomplete="current-password" required placeholder="Contraseña actual" class="w-full px-3 py-2 rounded-lg bg-surface-950 border border-[#2e3644] focus:border-sky-400 focus:outline-none text-sm text-white" />
+        <input id="cpNewInput" type="password" autocomplete="new-password" minlength="6" required placeholder="Nueva contraseña (mín. 6)" class="w-full px-3 py-2 rounded-lg bg-surface-950 border border-[#2e3644] focus:border-sky-400 focus:outline-none text-sm text-white" />
+        <input id="cpNew2Input" type="password" autocomplete="new-password" minlength="6" required placeholder="Confirmar nueva contraseña" class="w-full px-3 py-2 rounded-lg bg-surface-950 border border-[#2e3644] focus:border-sky-400 focus:outline-none text-sm text-white" />
+        <div id="cpErrorMsg" class="hidden text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2"></div>
+        <button id="cpSubmitBtn" type="submit" class="w-full py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white transition">Guardar nueva clave</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="adminUsersModal" class="hidden fixed inset-0 z-[210] bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="w-full max-w-2xl bg-[#12161c] border border-[#2e3644] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-4 py-3 bg-surface-850 border-b border-[#2e3644] flex items-center justify-between gap-2">
+        <h3 class="text-sm font-bold text-white">Administración de Usuarios y Roles</h3>
+        <button onclick="document.getElementById('adminUsersModal').classList.add('hidden')" class="text-slate-400 hover:text-white text-lg leading-none">&times;</button>
+      </div>
+      <div class="p-4 space-y-4 overflow-y-auto">
+        <div id="adminUsersMsg" class="hidden rounded-lg px-3 py-2 text-xs font-medium border"></div>
+        <form onsubmit="submitAdminSaveUser(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2 bg-surface-950 border border-[#2e3644] p-3 rounded-xl">
+          <input id="auUser" type="text" required placeholder="usuario" class="px-2.5 py-1.5 rounded bg-[#12161c] border border-[#2e3644] text-xs text-white" />
+          <input id="auNombre" type="text" required placeholder="Nombre completo" class="px-2.5 py-1.5 rounded bg-[#12161c] border border-[#2e3644] text-xs text-white" />
+          <select id="auRol" class="px-2.5 py-1.5 rounded bg-[#12161c] border border-[#2e3644] text-xs text-white">
+            <option value="LECTURA">LECTURA</option>
+            <option value="ADMIN">ADMIN</option>
+          </select>
+          <button id="auSubmitBtn" type="submit" class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white disabled:opacity-50">Crear / Guardar</button>
+        </form>
+        <div id="adminUsersList" class="space-y-2 text-xs text-slate-300">
+          <p class="text-slate-500">Cargando usuarios...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="pt-pdf-modal" style="position:fixed;inset:0;width:100vw;height:100vh;z-index:9999;touch-action:none;" class="bg-[#070a10] hidden flex-col overflow-hidden select-none">
+    <div class="px-3 py-2 bg-[#12161c] border-b border-[#2e3644] flex flex-wrap items-center justify-between gap-2 shrink-0 z-20">
+      <div class="flex items-center gap-2 min-w-0 flex-1">
+        <button onclick="PT.closePDFViaBack()" class="px-3 py-1.5 rounded-lg bg-surface-800 hover:bg-surface-700 text-slate-200 text-xs font-bold shrink-0">←</button>
+        <div class="min-w-0">
+          <h3 id="pt-pdf-title" class="font-bold text-white text-xs sm:text-sm truncate">Plano</h3>
+          <span id="pt-pdf-subtitle" class="text-[10px] text-slate-400 truncate block"></span>
+        </div>
+      </div>
+      <div class="flex items-center gap-1 bg-surface-950 border border-[#2e3644] rounded-lg px-2 py-1">
+        <input id="pt-pdf-search-input" type="text" placeholder="Buscar (KM1)..." onkeydown="if(event.key==='Enter') PT.searchInPDF()" class="bg-transparent text-xs text-white placeholder-slate-500 focus:outline-none w-24 sm:w-36 font-mono">
+        <button onclick="PT.searchInPDF()" class="px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-bold text-[11px]">🔍</button>
+        <span id="pt-pdf-search-count" class="font-mono text-[10px] text-amber-400 hidden">0/0</span>
+        <button id="pt-pdf-prev-match" onclick="PT.jumpMatch(-1)" class="hidden px-1.5 py-0.5 rounded bg-surface-800 text-slate-200 text-[10px]">▲</button>
+        <button id="pt-pdf-next-match" onclick="PT.jumpMatch(1)" class="hidden px-1.5 py-0.5 rounded bg-surface-800 text-slate-200 text-[10px]">▼</button>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button onclick="PT.zoomPDF(-0.3)" title="Alejar" class="px-2 py-1.5 rounded-lg bg-surface-800 hover:bg-surface-700 text-slate-200 text-xs font-mono font-bold leading-none">−</button>
+        <button onclick="PT.zoomPDF(0.3)" title="Acercar" class="px-2 py-1.5 rounded-lg bg-surface-800 hover:bg-surface-700 text-slate-200 text-xs font-mono font-bold leading-none">+</button>
+        <button onclick="PT.saveCurrentOpenPDF()" title="Guardar en carpeta del dispositivo" class="px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-xs font-bold">💾</button>
+        <button onclick="PT.rotatePDF()" title="Rotar 90°" class="px-2.5 py-1.5 rounded-lg bg-surface-800 hover:bg-surface-700 text-slate-200 text-xs font-bold">🔄</button>
+      </div>
+    </div>
+
+    <div id="pt-pdf-viewport" class="relative flex-1 w-full h-full flex items-center justify-center overflow-hidden bg-[#05070c]">
+      <div id="pt-pdf-loading" class="text-center space-y-2 p-6">
+        <div class="text-3xl animate-spin">⚙️</div>
+        <p id="pt-pdf-loading-txt" class="text-xs text-slate-400">Cargando plano...</p>
+      </div>
+      <div id="pt-pdf-canvas-wrap" class="relative hidden shadow-2xl origin-center will-change-transform">
+        <canvas id="pt-pdf-canvas" class="bg-white rounded block"></canvas>
+        <div id="pt-pdf-highlight-layer" class="absolute inset-0 pointer-events-none"></div>
+      </div>
+    </div>
+
+    <div class="px-3 py-2 bg-[#12161c]/95 border-t border-[#2e3644] flex items-center gap-2 shrink-0 z-20">
+      <button onclick="PT.changePDFPage(-1)" class="px-2.5 py-1.5 rounded-lg bg-surface-800 text-slate-200 text-xs font-bold shrink-0">◀</button>
+      <div class="flex-1 flex items-center gap-2 min-w-0">
+        <input id="pt-pdf-page-slider" type="range" min="1" max="1" value="1"
+               oninput="PT.onPageSliderInput(this.value)" onchange="PT.onPageSliderCommit(this.value)"
+               class="w-full h-2 bg-surface-800 rounded-lg appearance-none cursor-pointer accent-amber-500">
+      </div>
+      <div class="flex items-center gap-1 shrink-0">
+        <input id="pt-pdf-page-input" type="number" min="1" max="1" value="1"
+               onchange="PT.jumpToPageInput(this.value)"
+               onkeydown="if(event.key==='Enter'){this.blur();PT.jumpToPageInput(this.value);}"
+               class="font-mono w-12 text-center bg-surface-950 border border-[#2e3644] rounded-lg py-1 px-1 text-xs text-amber-400 font-bold focus:outline-none focus:border-amber-500">
+        <span id="pt-pdf-total-pages" class="font-mono text-xs text-slate-400">/ 1</span>
+      </div>
+      <button id="pt-pdf-reset-zoom-btn" onclick="PT.resetPDFTransform()" class="hidden px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono text-[10px] font-bold shrink-0">100%</button>
+      <button onclick="PT.changePDFPage(1)" class="px-2.5 py-1.5 rounded-lg bg-surface-800 text-slate-200 text-xs font-bold shrink-0">▶</button>
+    </div>
+
+    <div id="pt-pdf-swipe-badge" class="fixed bottom-16 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-[#12161c]/95 border border-amber-500/40 text-amber-300 font-mono text-xs font-bold shadow-xl pointer-events-none opacity-0 transition-opacity duration-200 z-30">
+      Página 1 / 1
+    </div>
+  </div>
+
+  <div id="pt-excel-modal" class="fixed inset-0 bg-black/90 backdrop-blur-sm z-[120] hidden flex-col p-2 sm:p-5">
+    <div class="bg-[#12161c] border border-[#2e3644] rounded-2xl max-w-5xl w-full mx-auto flex-1 flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-[#2e3644] flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-lg">📊</span>
+          <div class="min-w-0">
+            <h3 id="pt-excel-title" class="font-bold text-white text-sm truncate">Archivo Excel</h3>
+            <p id="pt-excel-subtitle" class="text-[11px] text-slate-400 truncate"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <a id="pt-excel-external-link" href="#" target="_blank" class="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold">Drive ↗</a>
+          <button onclick="PT.closeModal('pt-excel-modal')" class="px-3 py-1.5 rounded-xl bg-surface-800 hover:bg-surface-700 text-slate-300 text-xs font-bold">✕</button>
+        </div>
+      </div>
+      <div id="pt-excel-toolbar" class="px-3.5 py-2.5 bg-surface-950 border-b border-[#2e3644] hidden flex-wrap items-center gap-2 shrink-0">
+        <input id="pt-excel-search" type="text" oninput="PT.renderExcelTable()" placeholder="Buscar código, repuesto, valor..." class="flex-1 min-w-[180px] bg-[#12161c] border border-[#2e3644] rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+        <select id="pt-excel-sheet-select" onchange="PT.renderExcelTable()" class="bg-[#12161c] border border-[#2e3644] rounded-xl px-2.5 py-1.5 text-xs text-slate-200 max-w-[170px]"></select>
+        <span id="pt-excel-count-badge" class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-surface-800 text-slate-300 border border-[#2e3644]">0 filas</span>
+      </div>
+      <div id="pt-excel-body" class="flex-1 overflow-auto bg-[#060911] p-2 sm:p-3"></div>
+    </div>
+  </div>
+
+  <div id="pt-catalog-dl-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[120] hidden items-center justify-center p-4">
+    <div class="bg-[#12161c] border border-[#2e3644] rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-sm font-bold text-white">⬇️ Descarga de catálogo offline</h3>
+        <span id="pt-cat-dl-pct" class="font-mono text-xs font-bold text-sky-400">0%</span>
+      </div>
+      <div class="space-y-1.5">
+        <div id="pt-cat-dl-status" class="text-xs text-slate-200 font-medium">Preparando...</div>
+        <div id="pt-cat-dl-current" class="text-[11px] font-mono text-slate-400 truncate"></div>
+        <div class="w-full h-2.5 rounded-full bg-surface-950 border border-[#2e3644] overflow-hidden">
+          <div id="pt-cat-dl-bar" class="h-full bg-sky-500 transition-all duration-150" style="width:0%"></div>
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-2 text-center font-mono text-xs">
+        <div class="rounded-lg bg-surface-950 border border-[#2e3644] p-2">
+          <div class="text-[10px] text-slate-400">Existentes</div>
+          <div id="pt-cat-stat-existing" class="text-emerald-400 font-bold">0</div>
+        </div>
+        <div class="rounded-lg bg-surface-950 border border-[#2e3644] p-2">
+          <div class="text-[10px] text-slate-400">Descargados</div>
+          <div id="pt-cat-stat-downloaded" class="text-sky-400 font-bold">0</div>
+        </div>
+        <div class="rounded-lg bg-surface-950 border border-[#2e3644] p-2">
+          <div class="text-[10px] text-slate-400">Errores</div>
+          <div id="pt-cat-stat-errors" class="text-rose-400 font-bold">0</div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="pt-cat-dl-cancel-btn" type="button" onclick="PT.cancelCatalogDownload()" class="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 text-xs font-bold">Cancelar</button>
+        <button id="pt-cat-dl-close-btn" type="button" onclick="PT.closeModal('pt-catalog-dl-modal')" class="hidden px-4 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 text-white text-xs font-bold">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pt-qr-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[120] hidden items-center justify-center p-4">
+    <div class="bg-[#12161c] border border-[#2e3644] rounded-2xl max-w-sm w-full p-5 text-center space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Etiqueta QR Permanente</span>
+        <button onclick="PT.closeModal('pt-qr-modal')" class="text-slate-400 hover:text-white text-sm font-bold">✕</button>
+      </div>
+      <div class="bg-white rounded-xl p-4 inline-block mx-auto shadow-inner">
+        <div id="pt-qr-single-box" class="flex justify-center"></div>
+      </div>
+      <div>
+        <h4 id="pt-qr-plan-name" class="font-bold text-white text-sm"></h4>
+        <p id="pt-qr-plan-section" class="text-xs text-slate-400 mt-0.5"></p>
+      </div>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button onclick="PT.downloadSingleQR()" class="py-2.5 rounded-xl bg-surface-800 hover:bg-surface-700 text-white text-xs font-bold">⬇️ Descargar PNG</button>
+        <button onclick="PT.printSingleQR()" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold">🖨️ Imprimir</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pt-batch-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[120] hidden flex-col p-3 sm:p-6">
+    <div class="bg-[#12161c] border border-[#2e3644] rounded-2xl max-w-4xl w-full mx-auto flex-1 flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-[#2e3644] flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+          <h3 class="font-bold text-white text-sm shrink-0">🖨️ Hoja QR</h3>
+          <select id="pt-batch-folder-select" onchange="PT.renderBatchQRCards()" class="flex-1 max-w-xs bg-surface-950 border border-[#2e3644] rounded-xl px-2.5 py-1.5 text-xs text-amber-300 font-semibold focus:outline-none focus:border-amber-500"></select>
+          <span id="pt-batch-count-badge" class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-surface-800 text-slate-300 border border-[#2e3644] shrink-0">0 QRs</span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="window.print()" class="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">Imprimir Hoja</button>
+          <button onclick="PT.closeModal('pt-batch-modal')" class="px-3 py-1.5 rounded-xl bg-surface-800 hover:bg-surface-700 text-slate-300 text-xs font-bold">✕</button>
+        </div>
+      </div>
+      <div class="flex-1 overflow-auto p-4 bg-surface-950">
+        <div id="pt-print-area" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+      </div>
+    </div>
+  </div>
+
   <script>
+    const _b = [
+      "https://script.google.com/macros/s/",
+      "AKfycbxwAebg61MEY1U3baPizkiOqbSlnzxnpvokJ36w97DsiQSdYe5YAz29_w2f6qoB_hWr",
+      "/exec"
+    ];
+    const DRIVE_API_URL = _b.join("");
+    const CACHE_LIST_KEY = "bobst_drive_planos_v1";
+    const CACHE_TAGS_KEY = "bobst_folder_tags_v1";
+    const CACHE_XLSX_VER_KEY = "bobst_xlsx_versions_v1";
+    const LAST_SHEET_KEY = "bobst_last_sheet_v1";
+    const AUTH_SESSION_KEY = "bobst_auth_session_v1";
+    const AUTH_SESSION_DAYS = 7;
+    const IDB_NAME = "bobst_planos_cache_db";
+    const IDB_STORE = "images";
+    const IDB_META_STORE = "meta";
+    const MIN_ZOOM = 0.8;
+    const MAX_ZOOM = 3.5;
+
+    const MENU_TAB_ACTIVE = "py-2.5 text-xs font-semibold border-b-2 border-slate-200 text-slate-100 transition";
+    const MENU_TAB_IDLE   = "py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition";
+
+    let drivePlanos = [];
+    let folderTagDB = {};
+    let _lastSyncDebug = { xlsxRecibidos: 0, xlsxProcesados: 0, archivos: [] };
+    let currentSheetFolder = "";
+    let currentHotspots = [];
+    let currentSheetName = "plano";
+    let highlightMode = false;
+    let zoomLevel = 1;
+    let baseMaxWidth = 1480;
+    let addTagMode = false;
+    let pendingTagCoords = null;
+    let deferredInstallPrompt = null;
+    const _memImageCache = {};
+    let currentAuthUser = null;
+    let _tempAdminPass = "";
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      const toastText = document.getElementById("toastText");
+      if (!toast || !toastText) return;
+      toastText.textContent = String(msg || "");
+      toast.classList.remove("hidden");
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => toast.classList.add("hidden"), 3200);
+    }
+
+    function getSavedSession() {
+      try {
+        const raw = localStorage.getItem(AUTH_SESSION_KEY);
+        if (!raw) return null;
+        const s = JSON.parse(raw);
+        if (!s || !s.usuario || !s.expiresAt || Date.now() > s.expiresAt) {
+          localStorage.removeItem(AUTH_SESSION_KEY);
+          return null;
+        }
+        return s;
+      } catch { return null; }
+    }
+
+    function saveSession(user) {
+      currentAuthUser = {
+        usuario: user.usuario,
+        nombre: user.nombre || user.usuario,
+        rol: String(user.rol || "LECTURA").toUpperCase(),
+        debe_cambiar: Boolean(user.debe_cambiar),
+        expiresAt: Date.now() + AUTH_SESSION_DAYS * 86400000
+      };
+      try { localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(currentAuthUser)); } catch {}
+      applyAuthPermissions();
+    }
+
+    function applyAuthPermissions() {
+      const overlay = document.getElementById("authLoginOverlay");
+      const footer = document.getElementById("authUserFooter");
+      const nameEl = document.getElementById("authUserName");
+      const roleEl = document.getElementById("authUserRole");
+      const tabConfig = document.getElementById("menuTabConfig");
+      const btnAdmin = document.getElementById("btnAdminUsers");
+
+      if (!currentAuthUser) {
+        if (overlay) overlay.classList.remove("hidden");
+        if (footer) footer.classList.add("hidden");
+        return;
+      }
+
+      if (overlay) overlay.classList.add("hidden");
+      if (footer) footer.classList.remove("hidden");
+      if (nameEl) nameEl.textContent = currentAuthUser.nombre || currentAuthUser.usuario;
+      if (roleEl) roleEl.textContent = currentAuthUser.rol;
+
+      const isAdmin = currentAuthUser.rol === "ADMIN";
+      if (tabConfig) tabConfig.classList.toggle("hidden", !isAdmin);
+      if (btnAdmin) btnAdmin.classList.toggle("hidden", !isAdmin);
+      if (!isAdmin) switchMenuTab("planos");
+    }
+
+    async function submitLoginForm(event) {
+      event.preventDefault();
+      const u = document.getElementById("loginUserInput").value.trim();
+      const p = document.getElementById("loginPassInput").value;
+      const errEl = document.getElementById("loginErrorMsg");
+      const btn = document.getElementById("loginSubmitBtn");
+      errEl.classList.add("hidden");
+      btn.disabled = true;
+      btn.textContent = "Verificando...";
+
+      try {
+        const res = await fetch(DRIVE_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ _action: "auth_login", usuario: u, password: p })
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          const msg = typeof data.error === "object"
+            ? (data.error.message || JSON.stringify(data.error))
+            : (data.error || "Acceso denegado.");
+          throw new Error(msg);
+        }
+        if (String(data.user.rol).toUpperCase() === "ADMIN") _tempAdminPass = p;
+        saveSession(data.user);
+        document.getElementById("loginPassInput").value = "";
+        if (data.user.debe_cambiar) {
+          document.getElementById("cpOldInput").value = p;
+          openChangePasswordModal(true);
+        } else {
+          showToast(`Bienvenido, ${data.user.nombre}`);
+        }
+      } catch (err) {
+        errEl.textContent = err.message || "Error de conexión.";
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Ingresar";
+      }
+    }
+
+    function logoutSession() {
+      currentAuthUser = null;
+      _tempAdminPass = "";
+      localStorage.removeItem(AUTH_SESSION_KEY);
+      toggleDrawer(false);
+      applyAuthPermissions();
+    }
+
+    function openChangePasswordModal(forced = false) {
+      const m = document.getElementById("changePassModal");
+      const closeBtn = document.getElementById("closeChangePassBtn");
+      const hint = document.getElementById("changePassHint");
+      document.getElementById("cpErrorMsg").classList.add("hidden");
+      if (closeBtn) closeBtn.classList.toggle("hidden", forced);
+      if (hint) hint.classList.toggle("hidden", !forced);
+      if (m) m.classList.remove("hidden");
+    }
+
+    function closeChangePasswordModal() {
+      if (currentAuthUser && currentAuthUser.debe_cambiar) return;
+      const m = document.getElementById("changePassModal");
+      if (m) m.classList.add("hidden");
+    }
+
+    async function submitChangePasswordForm(event) {
+      event.preventDefault();
+      const oldPassword = document.getElementById("cpOldInput").value;
+      const newPassword = document.getElementById("cpNewInput").value;
+      const newPassword2 = document.getElementById("cpNew2Input").value;
+      const errEl = document.getElementById("cpErrorMsg");
+      const btn = document.getElementById("cpSubmitBtn");
+      errEl.classList.add("hidden");
+      if (newPassword !== newPassword2) {
+        errEl.textContent = "Las contraseñas nuevas no coinciden.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+      btn.disabled = true;
+      try {
+        const res = await fetch(DRIVE_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            _action: "auth_change_password",
+            usuario: currentAuthUser.usuario,
+            oldPassword,
+            newPassword
+          })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "No se pudo cambiar la clave.");
+        if (currentAuthUser.rol === "ADMIN") _tempAdminPass = newPassword;
+        currentAuthUser.debe_cambiar = false;
+        saveSession(currentAuthUser);
+        document.getElementById("changePassModal").classList.add("hidden");
+        document.getElementById("cpOldInput").value = "";
+        document.getElementById("cpNewInput").value = "";
+        document.getElementById("cpNew2Input").value = "";
+        showToast("Contraseña actualizada.");
+      } catch (err) {
+        errEl.textContent = err.message || "Error al guardar.";
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function openAdminUsersModal() {
+      toggleDrawer(false);
+      document.getElementById("adminUsersModal").classList.remove("hidden");
+      const msgEl = document.getElementById("adminUsersMsg");
+      if (msgEl) msgEl.classList.add("hidden");
+      if (!_tempAdminPass) {
+        document.getElementById("adminUsersList").innerHTML = `<p class="text-xs text-amber-300">Por seguridad, vuelve a iniciar sesión como ADMIN para gestionar usuarios.</p>`;
+        return;
+      }
+      await loadAdminUsersList();
+    }
+
+    function showAdminUsersMsg(text, isError = false) {
+      const msgEl = document.getElementById("adminUsersMsg");
+      if (!msgEl) return;
+      msgEl.textContent = text;
+      msgEl.className = isError
+        ? "rounded-lg px-3 py-2 text-xs font-medium border border-rose-500/40 bg-rose-500/10 text-rose-300"
+        : "rounded-lg px-3 py-2 text-xs font-medium border border-emerald-500/40 bg-emerald-500/10 text-emerald-300";
+      msgEl.classList.remove("hidden");
+      showToast(text);
+    }
+
+    async function loadAdminUsersList() {
+      const box = document.getElementById("adminUsersList");
+      box.innerHTML = `<p class="text-slate-400">Cargando...</p>`;
+      try {
+        const res = await fetch(DRIVE_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ _action: "auth_list_users", adminUser: currentAuthUser.usuario, adminPass: _tempAdminPass })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "No autorizado");
+        box.innerHTML = (data.users || []).map(u => `
+          <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-surface-950 border border-[#2e3644]">
+            <div class="min-w-0">
+              <div class="font-semibold text-white">${u.nombre} <span class="font-mono text-slate-400">(${u.usuario})</span></div>
+              <div class="text-[10px] font-mono text-slate-400">Rol: <span class="${u.rol === 'ADMIN' ? 'text-amber-300' : 'text-sky-300'}">${u.rol}</span> · ${u.activo ? 'Activo' : 'Inactivo'}</div>
+            </div>
+            <button onclick="adminResetUserPass('${u.usuario}')" class="px-2.5 py-1 rounded bg-surface-800 hover:bg-surface-700 border border-[#2e3644] text-[10px] text-amber-300">Resetear clave (Temp1234!)</button>
+          </div>
+        `).join("");
+      } catch (err) {
+        box.innerHTML = `<p class="text-rose-400">${err.message}</p>`;
+      }
+    }
+
+    async function submitAdminSaveUser(event) {
+      event.preventDefault();
+      if (!_tempAdminPass) return;
+      const btn = document.getElementById("auSubmitBtn");
+      const usuario = document.getElementById("auUser").value.trim();
+      const rol = document.getElementById("auRol").value;
+      const body = {
+        _action: "auth_save_user",
+        adminUser: currentAuthUser.usuario,
+        adminPass: _tempAdminPass,
+        usuario,
+        nombre: document.getElementById("auNombre").value.trim(),
+        rol,
+        activo: true
+      };
+      if (btn) { btn.disabled = true; btn.textContent = "Guardando..."; }
+      try {
+        const res = await fetch(DRIVE_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (data.ok) {
+          showAdminUsersMsg(`Usuario creado correctamente: "${usuario}" (${rol}). Clave inicial: Temp1234!`);
+          document.getElementById("auUser").value = "";
+          document.getElementById("auNombre").value = "";
+          document.getElementById("auRol").value = "LECTURA";
+          await loadAdminUsersList();
+        } else {
+          showAdminUsersMsg(data.error || "Error al guardar usuario.", true);
+        }
+      } catch (err) {
+        showAdminUsersMsg(err.message || "Error de conexión al guardar usuario.", true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Crear / Guardar"; }
+      }
+    }
+
+    async function adminResetUserPass(targetUser) {
+      if (!_tempAdminPass) return;
+      try {
+        const res = await fetch(DRIVE_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            _action: "auth_reset_password",
+            adminUser: currentAuthUser.usuario,
+            adminPass: _tempAdminPass,
+            targetUser,
+            tempPassword: "Temp1234!"
+          })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          showAdminUsersMsg(`Clave de "${targetUser}" reseteada a Temp1234! (se le pedirá cambiarla al ingresar).`);
+        } else {
+          showAdminUsersMsg(data.error || "No se pudo resetear la clave.", true);
+        }
+      } catch (err) {
+        showAdminUsersMsg(err.message || "Error de conexión al resetear la clave.", true);
+      }
+    }
+
     // --- Helpers de normalización y extracción SAM (solo cruce TAG <-> inventario_sap) ---
     function extractSamTokens(v) {
       const upper = String(v || "")
@@ -295,21 +1319,2411 @@
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Inventario_TAGs");
       const dateStr = new Date().toISOString().slice(0, 10);
-      XLSX.writeFile(wb, `inventario_tags_auditoria_${dateStr}.xlsx`);
+      const fileName = `inventario_tags_auditoria_${dateStr}.xlsx`;
+      XLSX.writeFile(wb, fileName);
+
       const sinCruce = rows.filter(r => r["Estado SAP"] === "SIN CRUCE SAP").length;
       showToast(`Inventario generado: ${rows.length} registro(s) (${sinCruce} sin cruce SAP).`);
     }
 
-    // Dentro de loadFromDrive(notify):
-    // 1) Indexación SAP:
-    //    const sapKeys = samVariants(samRaw).length ? samVariants(samRaw) : codeVariants(samRaw);
-    //    sapKeys.forEach((vk) => { if (!sapBySam[vk]) sapBySam[vk] = sapEntry; });
-    //
-    // 2) Cruce con rawTagRows:
-    //    const samKeys = samVariants(r.samVal);
-    //    const sapHit = (samKeys.length ? samKeys : codeVariants(r.samVal))
-    //      .map((vk) => sapBySam[vk])
-    //      .find(Boolean) || null;
+    function setConnectionStatus(label, colorClass) {
+      const txt = document.getElementById("connText");
+      const dot = document.getElementById("connDot");
+      if (txt) txt.textContent = label;
+      if (dot) dot.className = `w-1.5 h-1.5 rounded-full ${colorClass}`;
+    }
+
+    function copyValue(val, label) {
+      const ta = document.createElement("textarea");
+      ta.value = val;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showToast(`${label}: ${val}`);
+    }
+
+    function showHomeScreen() {
+      document.getElementById("homeScreen").classList.remove("hidden");
+      document.getElementById("canvasViewport").classList.add("hidden");
+      document.getElementById("zoomControls").classList.add("hidden");
+      document.getElementById("btnBackHome").classList.add("hidden");
+      document.getElementById("activeSheetTitle").textContent = "Planos Interactivos";
+      document.getElementById("activeSheetMeta").classList.add("hidden");
+    }
+
+    function showViewerScreen() {
+      document.getElementById("homeScreen").classList.add("hidden");
+      document.getElementById("canvasViewport").classList.remove("hidden");
+      document.getElementById("zoomControls").classList.remove("hidden");
+      document.getElementById("btnBackHome").classList.remove("hidden");
+      document.getElementById("activeSheetMeta").classList.remove("hidden");
+    }
+
+    function openMenuTab(tab) {
+      switchMenuTab(tab);
+      toggleDrawer(true);
+    }
+
+    function toggleDrawer(forceOpen) {
+      const drawer = document.getElementById("sideDrawer");
+      const backdrop = document.getElementById("drawerBackdrop");
+      if (!drawer || !backdrop) return;
+      const isClosed = drawer.classList.contains("-translate-x-full");
+      const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : isClosed;
+      drawer.classList.toggle("-translate-x-full", !shouldOpen);
+      backdrop.classList.toggle("hidden", !shouldOpen);
+    }
+
+    function switchMenuTab(tab) {
+      const pPlanos = document.getElementById("menuPanelPlanos");
+      const pPlanosCompletos = document.getElementById("menuPanelPlanosCompletos");
+      const pConfig = document.getElementById("menuPanelConfig");
+      const tPlanos = document.getElementById("menuTabPlanos");
+      const tPlanosCompletos = document.getElementById("menuTabPlanosCompletos");
+      const tConfig = document.getElementById("menuTabConfig");
+      if (!pPlanos || !pPlanosCompletos || !pConfig || !tPlanos || !tPlanosCompletos || !tConfig) return;
+
+      const isRepuestos = tab === "planos" || tab === "repuestos";
+      const isPlanosCompletos = tab === "planos_completos";
+      const isConfig = tab === "config";
+
+      pPlanos.classList.toggle("hidden", !isRepuestos);
+      pPlanosCompletos.classList.toggle("hidden", !isPlanosCompletos);
+      pConfig.classList.toggle("hidden", !isConfig);
+
+      tPlanos.className = isRepuestos ? MENU_TAB_ACTIVE : MENU_TAB_IDLE;
+      tPlanosCompletos.className = isPlanosCompletos ? MENU_TAB_ACTIVE : MENU_TAB_IDLE;
+      tConfig.className = isConfig ? MENU_TAB_ACTIVE : MENU_TAB_IDLE;
+    }
+
+    function saveLastSheet(info) {
+      try {
+        const prev = JSON.parse(localStorage.getItem(LAST_SHEET_KEY) || "null") || {};
+        const merged = { ...prev, ...info };
+        localStorage.setItem(LAST_SHEET_KEY, JSON.stringify(merged));
+        const lbl = document.getElementById("lastOpenedLabel");
+        if (lbl) lbl.textContent = merged.label || "Ninguno aún";
+      } catch {}
+    }
+
+    function openLastSheet() {
+      try {
+        const raw = localStorage.getItem(LAST_SHEET_KEY);
+        if (raw) {
+          const info = JSON.parse(raw);
+          if (info && info.type === "drive") {
+            let targetIdx = -1;
+            if (info.id) {
+              targetIdx = drivePlanos.findIndex(p => p && String(p.id || "") === String(info.id));
+            }
+            if (targetIdx === -1 && info.label) {
+              targetIdx = drivePlanos.findIndex(p => p && p.nombre === info.label && (!info.subcarpeta || p.subcarpeta === info.subcarpeta));
+            }
+            if (targetIdx === -1 && typeof info.idx === "number" && drivePlanos[info.idx]) {
+              targetIdx = info.idx;
+            }
+            if (targetIdx !== -1) {
+              selectDriveSheet(targetIdx);
+              return;
+            }
+          }
+        }
+      } catch {}
+      openMenuTab("planos");
+      showToast("Selecciona un plano de Drive para abrir.");
+    }
+
+    function syncSheetAspectRatio(imgEl) {
+      if (!imgEl || !imgEl.naturalWidth || !imgEl.naturalHeight) return;
+      const stage = document.getElementById("sheetStage");
+      const isPortrait = imgEl.naturalHeight > imgEl.naturalWidth;
+      stage.style.aspectRatio = `${imgEl.naturalWidth} / ${imgEl.naturalHeight}`;
+      baseMaxWidth = isPortrait ? 920 : 1480;
+      applyZoom();
+    }
+
+    function changeZoom(delta) {
+      zoomLevel = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, +(zoomLevel + delta).toFixed(2)));
+      applyZoom();
+    }
+
+    function resetZoom() {
+      zoomLevel = 1;
+      applyZoom();
+      const viewport = document.getElementById("canvasViewport");
+      if (viewport) {
+        viewport.scrollTop = 0;
+        viewport.scrollLeft = 0;
+      }
+    }
+
+    function applyZoom() {
+      const stage = document.getElementById("sheetStage");
+      const viewport = document.getElementById("canvasViewport");
+      if (!stage) return;
+
+      const availableWidth = viewport && viewport.clientWidth > 0
+        ? Math.max(320, viewport.clientWidth - 24)
+        : baseMaxWidth;
+      const availableHeight = viewport && viewport.clientHeight > 0
+        ? Math.max(240, viewport.clientHeight - 24)
+        : window.innerHeight - 80;
+
+      const imgEl = document.getElementById("activeSheetImg");
+      let fitWidth = Math.min(baseMaxWidth, availableWidth);
+
+      if (imgEl && imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
+        const ratio = imgEl.naturalWidth / imgEl.naturalHeight;
+        fitWidth = Math.min(fitWidth, availableHeight * ratio);
+      }
+
+      stage.style.transform = "none";
+      if (zoomLevel === 1) {
+        stage.style.width = `${Math.round(fitWidth)}px`;
+        stage.style.maxWidth = "100%";
+      } else {
+        stage.style.width = `${Math.round(fitWidth * zoomLevel)}px`;
+        stage.style.maxWidth = "none";
+      }
+      document.getElementById("zoomLabel").textContent = `${Math.round(zoomLevel * 100)}%`;
+    }
+
+    function toggleHighlight(forceState) {
+      highlightMode = typeof forceState === "boolean" ? forceState : !highlightMode;
+      document.getElementById("toggleHighlightCheck").checked = highlightMode;
+      document.getElementById("sheetStage").classList.toggle("show-hotspots", highlightMode);
+    }
+
+    function setupPinchZoom() {
+      const viewport = document.getElementById("canvasViewport");
+      if (!viewport) return;
+
+      let initialDistance = null;
+      let initialZoom = 1;
+
+      const getTouchDistance = (touches) => Math.hypot(
+        touches[0].clientX - touches[1].clientX,
+        touches[0].clientY - touches[1].clientY
+      );
+
+      viewport.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 2) {
+          initialDistance = getTouchDistance(e.touches);
+          initialZoom = zoomLevel;
+        }
+      }, { passive: true });
+
+      viewport.addEventListener("touchmove", (e) => {
+        if (e.touches.length === 2 && initialDistance) {
+          e.preventDefault();
+          const scaleFactor = getTouchDistance(e.touches) / initialDistance;
+          const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, +(initialZoom * scaleFactor).toFixed(2)));
+          if (nextZoom !== zoomLevel) {
+            zoomLevel = nextZoom;
+            applyZoom();
+          }
+        }
+      }, { passive: false });
+
+      const resetPinch = (e) => {
+        if (!e || e.touches.length < 2) initialDistance = null;
+      };
+      viewport.addEventListener("touchend", resetPinch, { passive: true });
+      viewport.addEventListener("touchcancel", () => { initialDistance = null; }, { passive: true });
+
+      viewport.addEventListener("wheel", (e) => {
+        if (viewport.classList.contains("hidden")) return;
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.2 : -0.2;
+        changeZoom(delta);
+      }, { passive: false });
+
+      let isDragging = false;
+      let startX = 0;
+      let startY = 0;
+      let startScrollLeft = 0;
+      let startScrollTop = 0;
+
+      viewport.addEventListener("mousedown", (e) => {
+        if (e.button !== 0 || addTagMode || viewport.classList.contains("hidden")) return;
+        if (e.target.closest(".hotspot")) return;
+        isDragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        startScrollLeft = viewport.scrollLeft;
+        startScrollTop = viewport.scrollTop;
+        viewport.style.cursor = "grabbing";
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        if (!isDragging) return;
+        viewport.scrollLeft = startScrollLeft - (e.clientX - startX);
+        viewport.scrollTop = startScrollTop - (e.clientY - startY);
+      });
+
+      window.addEventListener("mouseup", () => {
+        if (!isDragging) return;
+        isDragging = false;
+        viewport.style.cursor = "";
+      });
+    }
+
+    function renderHotspots() {
+      const container = document.getElementById("hotspotsLayer");
+      if (!container) return;
+      container.innerHTML = "";
+      currentHotspots.forEach(hs => {
+        const hasSap = hs.items && hs.items.length > 0;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = hasSap ? "hotspot" : "hotspot no-sap";
+        btn.style.left = `${hs.left}%`;
+        btn.style.top = `${hs.top}%`;
+        btn.style.width = `${hs.width}%`;
+        btn.style.height = `${hs.height}%`;
+        btn.setAttribute("aria-label", hasSap ? `Ver repuesto SAP para ${hs.tag}` : `${hs.tag} (sin cruce SAP)`);
+        const tip = document.createElement("span");
+        tip.className = "hs-tip";
+        tip.textContent = hs.tag;
+        btn.appendChild(tip);
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openModal(hs);
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function openModal(hs) {
+      document.getElementById("modalTagTitle").textContent = hs.tag;
+      const body = document.getElementById("modalBody");
+      body.innerHTML = "";
+      const badge = document.getElementById("modalStockBadge");
+      const resolvedItems = resolveTagItems(hs.tag, currentSheetFolder);
+      const baseItems = (hs.items && hs.items.length > 0) ? hs.items : [];
+      const items = resolvedItems.length > 0
+        ? resolvedItems.map((res, idx) => {
+            const prev = baseItems[idx] || {};
+            const resMissing = !res.sap || res.sap === "—" || !res.ubic || res.ubic === "Pendiente cruce SAP";
+            const prevOk = prev.sap && prev.sap !== "—" && prev.ubic && prev.ubic !== "Pendiente cruce SAP";
+            return resMissing && prevOk ? { ...res, ...prev } : { ...prev, ...res };
+          })
+        : baseItems;
+      if (!items || items.length === 0) {
+        const folders = Object.keys(folderTagDB);
+        const totalLoaded = folders.reduce((acc, k) => acc + Object.keys(folderTagDB[k] || {}).length, 0);
+        badge.textContent = "Sin cruce SAP";
+        badge.className = "px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-slate-700/40 text-slate-300 border border-slate-600/40";
+        body.innerHTML = `<div class="rounded-lg border border-surface-700 bg-surface-950 p-4 text-center space-y-2">
+          <p class="text-sm font-semibold text-slate-100">TAG <span class="font-mono text-white">${hs.tag}</span> sin N° de parte (SAM)</p>
+          <p class="text-xs text-slate-400">No se encontró registro en el archivo <span class="font-mono text-slate-200">tag.xlsx</span> de esta carpeta.</p>
+          <div class="pt-2 border-t border-surface-800 text-[11px] font-mono text-slate-400 space-y-0.5">
+            <div>Base TAG en memoria: <span class="${totalLoaded > 0 ? 'text-emerald-400' : 'text-amber-300'}">${totalLoaded} registro(s)</span></div>
+            <div>Carpeta buscada: <span class="text-slate-200">${currentSheetFolder || "(sin carpeta)"}</span></div>
+            <div>Excel recibidos desde Drive: <span class="${_lastSyncDebug.xlsxRecibidos > 0 ? 'text-emerald-400' : 'text-rose-400'}">${_lastSyncDebug.xlsxRecibidos}</span> · Procesados: <span class="text-slate-200">${_lastSyncDebug.xlsxProcesados}</span></div>
+            ${_lastSyncDebug.archivos && _lastSyncDebug.archivos.length ? `<div class="text-[10px] text-sky-300 break-all">Archivos: ${_lastSyncDebug.archivos.join(" | ")}</div>` : ""}
+          </div>
+        </div>`;
+        document.getElementById("sapModal").classList.remove("hidden");
+        return;
+      }
+
+      const isMissingSap = (item) =>
+        !item.sap ||
+        item.sap === "—" ||
+        !item.ubic ||
+        item.ubic === "Pendiente cruce SAP";
+
+      const allMissingSap = items.every(isMissingSap);
+      if (allMissingSap) {
+        badge.textContent = "Sin cruce SAP";
+        badge.className = "px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-amber-500/15 text-amber-300 border border-amber-500/30";
+      } else {
+        const hasStock = items.some(i => i.stock > 0);
+        badge.textContent = hasStock ? "En Stock" : "Sin Stock";
+        badge.className = hasStock
+          ? "px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+          : "px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-rose-500/15 text-rose-400 border border-rose-500/30";
+      }
+
+      items.forEach((item, idx) => {
+        const card = document.createElement("div");
+        card.className = "rounded-lg border border-surface-700 bg-surface-950 p-3.5 space-y-2.5";
+
+        if (isMissingSap(item)) {
+          card.innerHTML = `
+            ${items.length > 1 ? `<div class="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">Registro #${idx + 1}</div>` : ""}
+            <div class="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+              No hay cruce de datos con SAP para el N° de parte <span class="font-mono font-bold text-white">${item.sam || "—"}</span>.
+            </div>
+            <div class="grid grid-cols-1 gap-2">
+              <div class="bg-surface-900 border border-surface-700 rounded-md px-3 py-2 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-[10px] uppercase tracking-wider text-slate-400">TAG</div>
+                  <div class="font-mono text-sm font-bold text-white truncate">${hs.tag}</div>
+                </div>
+                <button onclick="copyValue('${hs.tag}', 'TAG')" class="text-slate-400 hover:text-white text-[11px] shrink-0">Copiar</button>
+              </div>
+              <div class="bg-surface-900 border border-surface-700 rounded-md px-3 py-2 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-[10px] uppercase tracking-wider text-slate-400">N° Parte Bobst (SAM)</div>
+                  <div class="font-mono text-sm font-bold text-sky-300 truncate">${item.sam || "—"}</div>
+                </div>
+                ${item.sam && item.sam !== "—" ? `<button onclick="copyValue('${item.sam}', 'Código SAM')" class="px-2 py-1 rounded bg-surface-800 hover:bg-surface-700 border border-surface-700 text-[11px] text-slate-100 shrink-0">Copiar</button>` : ""}
+              </div>
+              ${item.folio && item.folio !== "—" ? `
+              <div class="bg-surface-900 border border-surface-700 rounded-md px-3 py-2">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400">Página de referencia</div>
+                <div class="font-mono text-xs text-slate-200">${item.folio}</div>
+              </div>` : ""}
+            </div>
+            ${item.desc && !/^Cargado desde (Drive|.*xlsx)/i.test(item.desc) ? `<div class="bg-surface-900 border border-surface-700 rounded-md px-2.5 py-2"><div class="text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">Referencia</div><div class="font-mono text-xs text-slate-300 break-words">${item.desc}</div></div>` : ""}
+          `;
+        } else {
+          card.innerHTML = `
+            ${items.length > 1 ? `<div class="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">Registro SAP #${idx + 1}</div>` : ""}
+            <div class="flex items-center justify-between gap-3 bg-surface-900 border border-surface-700 rounded-md px-3 py-2">
+              <div><div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Ubicación Bodega SAP</div><div class="text-2xl font-bold font-mono text-white tracking-wider">${item.ubic}</div></div>
+              <button onclick="copyValue('${item.ubic}', 'Ubicación Bodega SAP')" class="px-2.5 py-1.5 rounded bg-surface-800 hover:bg-surface-700 border border-surface-700 text-xs font-medium text-slate-100 transition shrink-0">Copiar</button>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div class="col-span-2 bg-surface-900 border border-surface-700 rounded-md px-2.5 py-2 flex items-center justify-between gap-2">
+                <div class="min-w-0"><div class="text-[10px] uppercase tracking-wider text-slate-400">N° Parte Bobst (SAM)</div><div class="font-mono text-xs font-semibold text-slate-100 truncate">${item.sam}</div></div>
+                <button onclick="copyValue('${item.sam}', 'Código SAM')" class="text-slate-400 hover:text-white text-[11px] shrink-0">Copiar</button>
+              </div>
+              <div class="bg-surface-900 border border-surface-700 rounded-md px-2.5 py-2 text-center"><div class="text-[10px] uppercase tracking-wider text-slate-400">Cantidad</div><div class="font-mono text-xl font-bold leading-tight ${item.stock > 0 ? 'text-emerald-400' : 'text-rose-400'}">${item.stock}</div></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="bg-surface-900 border border-surface-700 rounded-md px-2.5 py-2 flex items-center justify-between gap-2">
+                <div><div class="text-[10px] uppercase tracking-wider text-slate-400">Material SAP</div><div class="font-mono text-xs font-semibold text-white">${item.sap}</div></div>
+                <button onclick="copyValue('${item.sap}', 'Material SAP')" class="text-slate-400 hover:text-white text-[11px]">Copiar</button>
+              </div>
+              <div class="bg-surface-900 border border-surface-700 rounded-md px-2.5 py-2"><div class="text-[10px] uppercase tracking-wider text-slate-400">Folio</div><div class="font-mono text-xs text-slate-200">${item.folio}</div></div>
+            </div>
+            <div class="bg-surface-900 border border-surface-700 rounded-md px-2.5 py-2"><div class="text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">Texto breve de material</div><div class="font-mono text-xs text-slate-200 break-words">${item.desc}</div></div>
+          `;
+        }
+        body.appendChild(card);
+      });
+      document.getElementById("sapModal").classList.remove("hidden");
+    }
+
+    function closeModal() {
+      const m = document.getElementById("sapModal");
+      if (m) m.classList.add("hidden");
+    }
+
+    function handleBackdropClick(e) {
+      if (e.target.id === "sapModal") closeModal();
+    }
+
+    function startAddTagMode() {
+      addTagMode = true;
+      toggleDrawer(false);
+      showViewerScreen();
+      const banner = document.getElementById("addTagBanner");
+      if (banner) banner.classList.remove("hidden");
+    }
+
+    function cancelAddTagMode() {
+      addTagMode = false;
+      pendingTagCoords = null;
+      const banner = document.getElementById("addTagBanner");
+      if (banner) banner.classList.add("hidden");
+    }
+
+    function closeAddTagModal() {
+      const modal = document.getElementById("addTagModal");
+      if (modal) modal.classList.add("hidden");
+      pendingTagCoords = null;
+    }
+
+    function confirmAddManualTag() {
+      const input = document.getElementById("addTagInput");
+      const cleanTag = String(input ? input.value : "").trim().toUpperCase();
+      if (!cleanTag || !pendingTagCoords) {
+        closeAddTagModal();
+        return;
+      }
+      currentHotspots.push({
+        tag: cleanTag,
+        left: pendingTagCoords.left,
+        top: pendingTagCoords.top,
+        width: 4.5,
+        height: 2.5,
+        items: resolveTagItems(cleanTag, currentSheetFolder)
+      });
+      renderHotspots();
+      closeAddTagModal();
+      cancelAddTagMode();
+      showToast(`TAG ${cleanTag} agregado.`);
+    }
+
+    function exportCurrentSheetJSON() {
+      const safeName = String(currentSheetName || "plano").replace(/[^a-zA-Z0-9_-]+/g, "_");
+      const jsonStr = JSON.stringify(currentHotspots, null, 2);
+      const blob = new Blob([jsonStr], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `hotspots_${safeName}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Exportado hotspots_${safeName}.json`);
+    }
+
+    function triggerFileDownload(blobOrUrl, filename) {
+      const safeName = String(filename || "plano.png").replace(/[\\/:*?"<>|]+/g, "_");
+      const link = document.createElement("a");
+      let objectUrl = null;
+
+      if (blobOrUrl instanceof Blob) {
+        objectUrl = URL.createObjectURL(blobOrUrl);
+        link.href = objectUrl;
+      } else {
+        link.href = String(blobOrUrl || "");
+      }
+
+      link.download = safeName;
+      link.rel = "noopener";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      if (objectUrl) {
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+      }
+    }
+
+    async function downloadCurrentSheet() {
+      const imgEl = document.getElementById("activeSheetImg");
+      const src = imgEl && !imgEl.classList.contains("hidden") ? imgEl.src : "";
+      if (!src) {
+        showToast("Abre un plano primero para descargar.");
+        return;
+      }
+      const baseName = String(currentSheetName || "plano").replace(/\.[^/.]+$/, "");
+      const filename = `${baseName}.png`;
+
+      if (src.startsWith("data:") || src.startsWith("blob:")) {
+        triggerFileDownload(src, filename);
+        showToast(`Descargando ${filename}`);
+        return;
+      }
+
+      try {
+        const response = await fetch(src, { mode: "cors", credentials: "omit" });
+        if (response.ok) {
+          const blob = await response.blob();
+          triggerFileDownload(blob, filename);
+          showToast(`Descargando ${filename}`);
+          return;
+        }
+      } catch (_err) {}
+
+      const win = window.open(src, "_blank", "noopener,noreferrer");
+      if (!win) {
+        triggerFileDownload(src, filename);
+      }
+    }
+
+    function openCacheDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(IDB_NAME, 2);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+          if (!db.objectStoreNames.contains(IDB_META_STORE)) db.createObjectStore(IDB_META_STORE);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbSetMeta(key, value) {
+      try {
+        const db = await openCacheDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_META_STORE, "readwrite");
+          tx.objectStore(IDB_META_STORE).put(value, key);
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (e) {
+        console.warn("No se pudo guardar en IndexedDB (meta):", key, e);
+      }
+    }
+
+    async function idbGetMeta(key) {
+      try {
+        const db = await openCacheDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_META_STORE, "readonly");
+          const req = tx.objectStore(IDB_META_STORE).get(key);
+          req.onsuccess = () => resolve(req.result !== undefined ? req.result : null);
+          req.onerror = () => reject(req.error);
+        });
+      } catch {
+        return null;
+      }
+    }
+
+    async function saveImageToCache(key, dataUrl) {
+      if (!key || !dataUrl) return;
+      _memImageCache[key] = dataUrl;
+      try {
+        const db = await openCacheDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).put(dataUrl, key);
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+        updateCacheCount();
+      } catch (e) {
+        console.warn("No se pudo guardar imagen en IndexedDB:", key, e);
+      }
+    }
+
+    async function getImageFromCache(key) {
+      if (!key) return null;
+      if (_memImageCache[key]) return _memImageCache[key];
+      try {
+        const db = await openCacheDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, "readonly");
+          const req = tx.objectStore(IDB_STORE).get(key);
+          req.onsuccess = () => {
+            const val = req.result || null;
+            if (val) _memImageCache[key] = val;
+            resolve(val);
+          };
+          req.onerror = () => reject(req.error);
+        });
+      } catch {
+        return null;
+      }
+    }
+
+    async function updateCacheCount() {
+      try {
+        const db = await openCacheDB();
+        const count = await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, "readonly");
+          const req = tx.objectStore(IDB_STORE).count();
+          req.onsuccess = () => resolve(req.result || 0);
+          req.onerror = () => reject(req.error);
+        });
+        const hdr = document.getElementById("headerCacheText");
+        const cfg = document.getElementById("cacheStatusText");
+        if (hdr) hdr.textContent = `Caché: ${count}`;
+        if (cfg) cfg.textContent = `${count} ${count === 1 ? "imagen" : "imágenes"}`;
+      } catch {}
+    }
+
+    async function clearOfflineCache() {
+      try {
+        const db = await openCacheDB();
+        await new Promise((resolve) => {
+          const tx = db.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).clear();
+          tx.oncomplete = resolve;
+        });
+        Object.keys(_memImageCache).forEach((k) => delete _memImageCache[k]);
+        localStorage.removeItem(CACHE_LIST_KEY);
+        updateCacheCount();
+        showToast("Caché local eliminado.");
+      } catch {
+        showToast("No se pudo limpiar el caché.");
+      }
+    }
+
+    function updateTagDbStatus() {
+      const el = document.getElementById("tagDbStatusText");
+      if (!el) return;
+      const folders = Object.keys(folderTagDB);
+      const total = folders.reduce((acc, k) => acc + Object.keys(folderTagDB[k] || {}).length, 0);
+      el.textContent = `Base TAG: ${total} registro(s) · ${folders.length} carpeta(s)`;
+    }
+
+    function resolveTagItems(rawTag, folder) {
+      const normalizeTag = (t) => String(t || "").trim().toUpperCase().replace(/\s+/g, "");
+      const normalizeFolder = (f) => String(f || "").trim().replace(/\\/g, "/").replace(/\/+/g, "/").replace(/^\/+|\/+$/g, "").toUpperCase();
+      const variants = codeVariants(rawTag);
+      if (variants.length === 0) return [];
+
+      const findInFolder = (fName) => {
+        const bucket = folderTagDB[fName];
+        if (!bucket) return null;
+        for (const v of variants) {
+          if (bucket[v]) return bucket[v];
+        }
+        const keys = Object.keys(bucket);
+        for (const v of variants) {
+          const foundKey = keys.find((k) => codeVariants(k).includes(v) || normalizeTag(k) === v);
+          if (foundKey) return bucket[foundKey];
+        }
+        return null;
+      };
+
+      const targetNorm = normalizeFolder(folder !== undefined ? folder : currentSheetFolder);
+      const folderKeys = Object.keys(folderTagDB);
+      if (targetNorm) {
+        const exactKey = folderKeys.find((k) => normalizeFolder(k) === targetNorm);
+        if (exactKey) {
+          const hit = findInFolder(exactKey);
+          if (hit && hit.length) return hit;
+        }
+        const suffixKey = folderKeys.find((k) => {
+          const kn = normalizeFolder(k);
+          return kn.endsWith("/" + targetNorm) || targetNorm.endsWith("/" + kn);
+        });
+        if (suffixKey) {
+          const hit = findInFolder(suffixKey);
+          if (hit && hit.length) return hit;
+        }
+      }
+      if (folderTagDB["__GLOBAL__"]) {
+        const hit = findInFolder("__GLOBAL__");
+        if (hit && hit.length) return hit;
+      }
+      return [];
+    }
+
+    async function handleLocalTagExcelUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file || !window.XLSX) {
+        showToast("No se pudo leer el archivo Excel.");
+        return;
+      }
+      try {
+        const buffer = await file.arrayBuffer();
+        const wb = XLSX.read(buffer, { type: "array" });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
+
+        const targetFolder = currentSheetFolder || "__GLOBAL__";
+        if (!folderTagDB[targetFolder]) folderTagDB[targetFolder] = {};
+
+        let loadedCount = 0;
+        const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
+        const normalizeKey = (k) => String(k || "").trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+        rows.forEach((row) => {
+          const norm = {};
+          Object.keys(row).forEach((k) => {
+            norm[normalizeKey(k)] = row[k];
+          });
+
+          const tagVal = String(
+            norm["TAG"] || norm["CODIGO"] || norm["COMPONENTE"] || norm["DESIGNACION"] ||
+            (headers[0] ? row[headers[0]] : "") || ""
+          ).trim().toUpperCase();
+          if (!tagVal) return;
+
+          const samVal = String(
+            norm["NUMERO DE PARTE"] || norm["SAM"] || norm["N° PARTE"] || norm["N PARTE"] ||
+            norm["NO PARTE"] || norm["PARTE"] || norm["REF"] || norm["REFERENCIA"] ||
+            (headers[1] ? row[headers[1]] : "") || "—"
+          ).trim();
+          const folioVal = String(
+            norm["PAGINA DE REFERENCIA"] || norm["FOLIO"] || norm["PAGINA"] ||
+            (headers[2] ? row[headers[2]] : "") || "—"
+          ).trim();
+          const item = {
+            sam: samVal || "—",
+            ubic: String(norm["UBICACION"] || norm["UBIC"] || norm["BODEGA"] || "Pendiente cruce SAP").trim(),
+            sap: String(norm["MATERIAL"] || norm["SAP"] || norm["MATERIAL SAP"] || norm["MATERIAL_SAP"] || "—").trim(),
+            stock: Number(norm["CANTIDAD"] || norm["STOCK"] || 0) || 0,
+            desc: String(norm["TEXTO BREVE DE MATERIAL"] || norm["TEXTO BREVE"] || norm["DESCRIPCION"] || norm["DESC"] || `Cargado desde ${file.name}`).trim(),
+            folio: folioVal || "—"
+          };
+
+          if (!folderTagDB[targetFolder][tagVal]) folderTagDB[targetFolder][tagVal] = [];
+          folderTagDB[targetFolder][tagVal].push(item);
+          loadedCount++;
+        });
+
+        try {
+          localStorage.setItem(CACHE_TAGS_KEY, JSON.stringify(folderTagDB));
+        } catch (quotaErr) {
+          console.warn("Base TAG demasiado grande para localStorage; se mantiene en memoria.", quotaErr);
+        }
+        updateTagDbStatus();
+
+        if (currentHotspots.length > 0) {
+          currentHotspots = currentHotspots.map((h) => ({
+            ...h,
+            items: (h.items && h.items.length > 0) ? h.items : resolveTagItems(h.tag, currentSheetFolder)
+          }));
+          renderHotspots();
+        }
+        showToast(`TAG Excel cargado: ${loadedCount} fila(s) en ${targetFolder === "__GLOBAL__" ? "Global" : targetFolder}.`);
+      } catch (err) {
+        console.error(err);
+        showToast("Error al leer Excel TAG: " + (err.message || "formato inválido"));
+      }
+      event.target.value = "";
+    }
+
+    function renderDriveTree() {
+      const container = document.getElementById("driveTreeContainer");
+      const countLbl = document.getElementById("driveCountLabel");
+      const homeBadge = document.getElementById("homeDriveCountBadge");
+      if (countLbl) countLbl.textContent = String(drivePlanos.length);
+      if (homeBadge) homeBadge.textContent = `${drivePlanos.length} ${drivePlanos.length === 1 ? "lámina" : "láminas"} en Drive`;
+      if (!container) return;
+      if (!drivePlanos.length) {
+        container.innerHTML = `<p class="text-[11px] text-slate-500 px-1.5 py-2">Sin planos en Drive aún.</p>`;
+        return;
+      }
+      const root = { folders: {}, files: [] };
+      drivePlanos.forEach((plano, idx) => {
+        const parts = (plano.subcarpeta || "").split("/").map(s => s.trim()).filter(Boolean);
+        let node = root;
+        parts.forEach(part => {
+          if (!node.folders[part]) node.folders[part] = { folders: {}, files: [] };
+          node = node.folders[part];
+        });
+        node.files.push({ plano, idx });
+      });
+      container.innerHTML = "";
+      appendTreeNodes(root, container, 0);
+    }
+
+    function appendTreeNodes(node, parentEl, depth) {
+      Object.keys(node.folders).sort().forEach(folderName => {
+        const details = document.createElement("details");
+        details.className = "group";
+        if (depth === 0) details.open = true;
+        const summary = document.createElement("summary");
+        summary.className = "list-none cursor-pointer select-none px-2 py-1.5 rounded-md hover:bg-surface-800 flex items-center gap-1.5 text-xs text-slate-200 font-medium";
+        summary.style.paddingLeft = `${8 + depth * 12}px`;
+        summary.innerHTML = `<svg class="w-3 h-3 text-slate-500 transition-transform group-open:rotate-90 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg><span class="truncate">${folderName}</span>`;
+        details.appendChild(summary);
+        const childrenWrap = document.createElement("div");
+        childrenWrap.className = "space-y-0.5 mt-0.5";
+        appendTreeNodes(node.folders[folderName], childrenWrap, depth + 1);
+        details.appendChild(childrenWrap);
+        parentEl.appendChild(details);
+      });
+      node.files.forEach(({ plano, idx }) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "w-full text-left py-1.5 pr-2 rounded-md text-xs text-slate-300 hover:bg-surface-800 hover:text-white transition flex items-center justify-between gap-2";
+        btn.style.paddingLeft = `${18 + depth * 12}px`;
+        const hsCount = Array.isArray(plano.hotspots) ? plano.hotspots.length : 0;
+        btn.innerHTML = `<span class="truncate">${plano.nombre}</span><span class="text-[10px] font-mono text-slate-500 shrink-0">${hsCount}</span>`;
+        btn.addEventListener("click", () => {
+          selectDriveSheet(idx);
+          toggleDrawer(false);
+        });
+        parentEl.appendChild(btn);
+      });
+    }
+
+    async function loadFromDrive(notify = false) {
+      const btn = document.getElementById("syncDriveBtn");
+      const label = document.getElementById("syncDriveLabel");
+      if (!navigator.onLine) {
+        if (drivePlanos.length === 0) {
+          try {
+            const cachedList = localStorage.getItem(CACHE_LIST_KEY);
+            if (cachedList) {
+              drivePlanos = JSON.parse(cachedList);
+              renderDriveTree();
+            }
+          } catch {}
+        }
+        setConnectionStatus(drivePlanos.length > 0 ? "Offline (caché)" : "Sin conexión", drivePlanos.length > 0 ? "bg-amber-400" : "bg-rose-400");
+        if (notify) showToast("Modo offline: usando planos guardados.");
+        return;
+      }
+      if (btn) btn.disabled = true;
+      if (label) label.textContent = "Sincronizando...";
+      try {
+        const res = await fetch(`${DRIVE_API_URL}?_t=${Date.now()}`, {
+          method: "GET",
+          redirect: "follow"
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const rawText = await res.text();
+        let data;
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          throw new Error("Apps Script devolvió HTML/permisos en vez de JSON.");
+        }
+        if (!data.ok) throw new Error(data.error || "Respuesta inválida");
+        drivePlanos = Array.isArray(data.planos) ? data.planos : [];
+
+        const freshTagDB = {};
+        const sapBySam = {};
+        const rawTagRows = [];
+        const normKey = (k) => String(k || "").trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        const normCode = (v) => String(v || "").trim().toUpperCase().replace(/\s+/g, "");
+        let downloadedXlsxCount = 0;
+
+        _lastSyncDebug = {
+          xlsxRecibidos: Array.isArray(data.tagFilesXlsx) ? data.tagFilesXlsx.length : 0,
+          xlsxProcesados: 0,
+          archivos: Array.isArray(data.tagFilesXlsx) ? data.tagFilesXlsx.map(x => `${x.subcarpeta || "(raíz)"}/${x.nombre}`) : []
+        };
+
+        if (Array.isArray(data.tagFilesXlsx) && data.tagFilesXlsx.length > 0 && window.XLSX) {
+          for (const f of data.tagFilesXlsx) {
+            const targetFolder = f.subcarpeta || "";
+            const fileNameLower = String(f.nombre || "").toLowerCase();
+            const isSapFile = /inventario_sap|sap|inventario/.test(fileNameLower) && f.source !== "planos";
+
+            try {
+              const xRes = await fetch(`${DRIVE_API_URL}?action=base64&id=${encodeURIComponent(f.id)}&_t=${Date.now()}`, {
+                method: "GET",
+                redirect: "follow"
+              });
+              if (!xRes.ok) continue;
+              const xData = await xRes.json();
+              const b64 = xData.data || (xData.dataUrl ? xData.dataUrl.split(",")[1] : "");
+              if (!xData.ok || !b64) continue;
+              const wb = XLSX.read(b64, { type: "base64" });
+              let rows = [];
+              for (const sName of wb.SheetNames) {
+                const candidate = XLSX.utils.sheet_to_json(wb.Sheets[sName], { defval: "" });
+                if (candidate && candidate.length > 0) { rows = candidate; break; }
+              }
+              if (!rows.length) continue;
+
+              const headers = Object.keys(rows[0]);
+
+              if (isSapFile) {
+                rows.forEach((row) => {
+                  const norm = {};
+                  Object.keys(row).forEach((k) => { norm[normKey(k)] = row[k]; });
+                  const samRaw = String(
+                    norm["SAM"] || norm["NUMERO DE PARTE"] || norm["N PARTE"] || norm["NO PARTE"] ||
+                    norm["NRO PARTE"] || norm["COD FABRICANTE"] || norm["CODIGO FABRICANTE"] ||
+                    norm["N FABRICANTE"] || norm["PARTE"] || norm["REFERENCIA"] ||
+                    (headers[0] ? row[headers[0]] : "") || ""
+                  ).trim();
+                  if (!samRaw) return;
+                  const sapEntry = {
+                    sap: String(norm["MATERIAL"] || norm["MATERIAL SAP"] || norm["SAP"] || norm["COD SAP"] || "—").trim() || "—",
+                    ubic: String(norm["UBICACION"] || norm["UBIC"] || norm["UBICACION BODEGA"] || norm["BODEGA"] || "Pendiente cruce SAP").trim(),
+                    stock: Number(norm["CANTIDAD"] || norm["STOCK"] || norm["LIBRE UTILIZACION"] || 0) || 0,
+                    desc: String(norm["TEXTO BREVE DE MATERIAL"] || norm["TEXTO BREVE"] || norm["DESCRIPCION"] || norm["DESC"] || "").trim()
+                  };
+                  const sapKeys = samVariants(samRaw).length ? samVariants(samRaw) : codeVariants(samRaw);
+                  sapKeys.forEach((vk) => {
+                    if (!sapBySam[vk]) sapBySam[vk] = sapEntry;
+                  });
+                });
+              } else {
+                rows.forEach((row) => {
+                  const norm = {};
+                  Object.keys(row).forEach((k) => { norm[normKey(k)] = row[k]; });
+                  const tagRaw = String(
+                    norm["TAG"] || norm["CODIGO"] || norm["COMPONENTE"] || norm["DESIGNACION"] ||
+                    (headers[0] ? row[headers[0]] : "") || ""
+                  ).trim();
+                  if (!tagRaw) return;
+
+                  const samVal = String(
+                    norm["NUMERO DE PARTE"] || norm["SAM"] || norm["N PARTE"] || norm["NO PARTE"] ||
+                    norm["NRO PARTE"] || norm["COD FABRICANTE"] || norm["CODIGO FABRICANTE"] ||
+                    norm["PARTE"] || norm["REFERENCIA"] || (headers[1] ? row[headers[1]] : "") || "—"
+                  ).trim();
+                  const folioVal = String(
+                    norm["PAGINA DE REFERENCIA"] || norm["FOLIO"] || norm["PAGINA"] ||
+                    (headers[2] ? row[headers[2]] : "") || "—"
+                  ).trim();
+
+                  const splitTags = tagRaw.split(/[;,/]+/).map((t) => normCode(t)).filter(Boolean);
+                  const tagsToAdd = splitTags.length > 0 ? splitTags : [normCode(tagRaw)];
+                  tagsToAdd.forEach((tagVal) => {
+                    rawTagRows.push({
+                      targetFolder,
+                      fileName: f.nombre,
+                      tagVal,
+                      samVal: samVal || "—",
+                      folioVal: folioVal || "—"
+                    });
+                  });
+                });
+              }
+              downloadedXlsxCount++;
+              _lastSyncDebug.xlsxProcesados = downloadedXlsxCount;
+            } catch (e) {
+              console.warn("Error leyendo .xlsx desde Drive:", f.nombre, e);
+            }
+          }
+
+          rawTagRows.forEach((r) => {
+            if (!freshTagDB[r.targetFolder]) freshTagDB[r.targetFolder] = {};
+            if (!freshTagDB[r.targetFolder][r.tagVal]) freshTagDB[r.targetFolder][r.tagVal] = [];
+            const samKeys = samVariants(r.samVal);
+            const sapHit = (samKeys.length ? samKeys : codeVariants(r.samVal))
+              .map((vk) => sapBySam[vk])
+              .find(Boolean) || null;
+            freshTagDB[r.targetFolder][r.tagVal].push({
+              sam: r.samVal,
+              ubic: sapHit ? sapHit.ubic : "Pendiente cruce SAP",
+              sap: sapHit ? sapHit.sap : "—",
+              stock: sapHit ? sapHit.stock : 0,
+              desc: sapHit ? sapHit.desc : `Cargado desde Drive (${r.fileName})`,
+              folio: r.folioVal
+            });
+          });
+        }
+
+        folderTagDB = freshTagDB;
+        await idbSetMeta(CACHE_TAGS_KEY, folderTagDB);
+        try {
+          localStorage.setItem(CACHE_TAGS_KEY, JSON.stringify(folderTagDB));
+        } catch (quotaErr) {
+          console.warn("Base TAG supera el límite de localStorage (5MB); queda respaldada en IndexedDB.", quotaErr);
+        }
+        updateTagDbStatus();
+        await idbSetMeta(CACHE_LIST_KEY, drivePlanos);
+        try {
+          localStorage.setItem(CACHE_LIST_KEY, JSON.stringify(drivePlanos));
+        } catch (quotaErr) {
+          console.warn("Lista de planos supera el límite de localStorage; queda respaldada en IndexedDB.", quotaErr);
+        }
+        renderDriveTree();
+        setConnectionStatus("Drive", "bg-emerald-400");
+        if (notify) {
+          const xlsxMsg = downloadedXlsxCount ? ` · Excel: ${downloadedXlsxCount} procesado(s)` : "";
+          showToast(`Drive sincronizado: ${drivePlanos.length} plano(s)${xlsxMsg}.`);
+        }
+      } catch (err) {
+        console.error("Error sincronizando con Drive:", err);
+        if (drivePlanos.length === 0) {
+          try {
+            const cachedList = localStorage.getItem(CACHE_LIST_KEY);
+            if (cachedList) {
+              drivePlanos = JSON.parse(cachedList);
+              renderDriveTree();
+            }
+          } catch {}
+        }
+        setConnectionStatus(drivePlanos.length > 0 ? "Offline (caché)" : "Sin conexión", drivePlanos.length > 0 ? "bg-amber-400" : "bg-rose-400");
+        if (notify) showToast("Error Drive: " + (err.message || "sin conexión"));
+      } finally {
+        if (btn) btn.disabled = false;
+        if (label) label.textContent = "Sincronizar con Drive";
+      }
+    }
+
+    async function forceAppUpdate() {
+      if (!navigator.onLine) {
+        showToast("Sin conexión: no se borró la caché para no dejar la app sin abrir.");
+        return;
+      }
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 4000);
+        const ping = await fetch(`${window.location.origin}/sw.js?_ping=${Date.now()}`, { cache: "no-store", signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!ping.ok) throw new Error(`HTTP ${ping.status}`);
+      } catch {
+        showToast("Sin señal verificable: actualización cancelada para proteger el modo offline.");
+        return;
+      }
+      try {
+        showToast("Actualizando app...");
+        if ("serviceWorker" in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((r) => r.unregister()));
+        }
+        if ("caches" in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+        localStorage.removeItem(CACHE_LIST_KEY);
+        localStorage.removeItem(CACHE_TAGS_KEY);
+        localStorage.removeItem(CACHE_XLSX_VER_KEY);
+        const url = new URL(window.location.href);
+        url.searchParams.set("v", Date.now().toString());
+        window.location.replace(url.toString());
+      } catch (e) {
+        console.error(e);
+        window.location.reload();
+      }
+    }
+
+    async function selectDriveSheet(indexStr) {
+      const idx = Number(indexStr);
+      const plano = drivePlanos[idx];
+      if (!plano) return;
+
+      showViewerScreen();
+      resetZoom();
+
+      const imgEl = document.getElementById("activeSheetImg");
+      const emptyEl = document.getElementById("emptySheetState");
+      currentSheetName = plano.nombre || "plano";
+      currentSheetFolder = plano.subcarpeta || "";
+
+      document.getElementById("activeSheetTitle").textContent = plano.nombre;
+      document.getElementById("activeSheetMeta").textContent = plano.subcarpeta || "Drive";
+      saveLastSheet({ type: "drive", id: plano.id || "", subcarpeta: plano.subcarpeta || "", idx, label: plano.nombre });
+
+      if (Array.isArray(plano.hotspots) && plano.hotspots.length > 0) {
+        currentHotspots = plano.hotspots.map(h => ({
+          ...h,
+          items: (h.items && h.items.length > 0) ? h.items : resolveTagItems(h.tag, currentSheetFolder)
+        }));
+      } else {
+        currentHotspots = [];
+      }
+      renderHotspots();
+
+      const cacheKey = plano.id ? String(plano.id).trim() : (plano.url ? String(plano.url).trim() : "");
+      const cachedDataUrl = cacheKey ? await getImageFromCache(cacheKey) : null;
+      if (cachedDataUrl) {
+        imgEl.src = cachedDataUrl;
+        imgEl.classList.remove("hidden");
+        emptyEl.classList.add("hidden");
+        showToast("Cargado desde caché offline.");
+        return;
+      }
+
+      imgEl.src = plano.id ? `https://drive.google.com/thumbnail?id=${plano.id}&sz=w4000` : plano.url;
+      imgEl.classList.remove("hidden");
+      emptyEl.classList.add("hidden");
+
+      if (plano.id) {
+        try {
+          const proxyRes = await fetch(`${DRIVE_API_URL}?action=base64&id=${encodeURIComponent(plano.id)}`);
+          if (!proxyRes.ok) throw new Error(`HTTP ${proxyRes.status}`);
+          const proxyData = await proxyRes.json();
+          if (proxyData.ok && proxyData.dataUrl) {
+            await saveImageToCache(cacheKey, proxyData.dataUrl);
+            if (document.getElementById("activeSheetTitle").textContent === plano.nombre) {
+              imgEl.src = proxyData.dataUrl;
+            }
+            showToast("Plano guardado en caché offline.");
+          } else {
+            throw new Error(proxyData.error || "Apps Script no devolvió dataUrl");
+          }
+        } catch (e) {
+          console.warn("No se pudo cachear vía base64:", e);
+          showToast("No se pudo guardar offline: " + (e.message || "error de red"));
+        }
+      }
+    }
+
+    async function detectTagsWithGemini() {
+      const imgEl = document.getElementById("activeSheetImg");
+
+      if (!imgEl || !imgEl.src || imgEl.classList.contains("hidden")) {
+        showToast("Primero abre un plano desde Drive.");
+        return;
+      }
+
+      const btn = document.getElementById("aiScanBtn");
+      const label = document.getElementById("aiScanLabel");
+      if (btn) btn.disabled = true;
+      if (label) label.textContent = "Analizando plano...";
+
+      try {
+        let dataUrl = imgEl.src;
+
+        if (!dataUrl.startsWith("data:image/")) {
+          const idMatch = dataUrl.match(/[?&]id=([^&]+)/);
+          if (!idMatch) throw new Error("No se encontró el ID del plano.");
+          const proxyRes = await fetch(`${DRIVE_API_URL}?action=base64&id=${encodeURIComponent(idMatch[1])}`);
+          if (!proxyRes.ok) throw new Error(`HTTP ${proxyRes.status}`);
+          const proxyData = await proxyRes.json();
+          if (!proxyData.ok || !proxyData.dataUrl) throw new Error(proxyData.error || "Sin base64.");
+          dataUrl = proxyData.dataUrl;
+          await saveImageToCache(idMatch[1], dataUrl);
+        }
+
+        const mimeMatch = dataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
+        if (!mimeMatch) throw new Error("Formato de imagen no compatible.");
+
+        const prompt = "Detecta TODOS los TAGs o códigos de componentes eléctricos/mecánicos visibles en este plano técnico, incluyendo textos orientados en VERTICAL o rotados 90°. Omite los textos del cajetín inferior. Devuelve un array JSON donde cada elemento tenga 'tag' (texto exacto) y 'box_2d' con el formato [ymin, xmin, ymax, xmax] en coordenadas normalizadas de 0 a 1000.";
+
+        const payload = {
+          contents: [{
+            role: "user",
+            parts: [
+              { text: prompt },
+              { inlineData: { mimeType: mimeMatch[1], data: mimeMatch[2] } }
+            ]
+          }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  tag:    { type: "STRING" },
+                  box_2d: { type: "ARRAY", items: { type: "NUMBER" } }
+                },
+                required: ["tag", "box_2d"]
+              }
+            }
+          }
+        };
+
+        const response = await fetch(DRIVE_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const result = await response.json();
+        if (result.error) throw new Error(result.error.message || "Error API Gemini");
+        const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) throw new Error("Sin respuesta de TAGs.");
+
+        const detected = JSON.parse(rawText);
+        const mapped = detected
+          .filter(d => Array.isArray(d.box_2d) && d.box_2d.length === 4)
+          .map(d => {
+            const [ymin, xmin, ymax, xmax] = d.box_2d.map(Number);
+            const cleanTag = String(d.tag || "").trim().toUpperCase();
+            return {
+              tag: cleanTag,
+              left: Number(Math.max(0, Math.min(98, xmin / 10)).toFixed(1)),
+              top: Number(Math.max(0, Math.min(98, ymin / 10)).toFixed(1)),
+              width: Number(Math.max(0.8, Math.min(18, (xmax - xmin) / 10)).toFixed(1)),
+              height: Number(Math.max(0.8, Math.min(12, (ymax - ymin) / 10)).toFixed(1)),
+              items: resolveTagItems(cleanTag, currentSheetFolder)
+            };
+          });
+
+        if (mapped.length === 0) throw new Error("Sin coordenadas válidas.");
+        currentHotspots = mapped;
+        renderHotspots();
+        toggleHighlight(true);
+        showViewerScreen();
+        showToast(`${mapped.length} TAGs detectados.`);
+      } catch (err) {
+        console.error(err);
+        showToast("Error IA: " + (err.message || "intenta nuevamente"));
+      } finally {
+        if (btn) btn.disabled = false;
+        if (label) label.textContent = "Detectar TAGs con IA";
+      }
+    }
+
+    function initPWA() {
+      try {
+        let iconUrl = "icono.png";
+        try {
+          if (window.location.href.startsWith("http")) {
+            iconUrl = new URL("./icono.png", window.location.href).href;
+          }
+        } catch {}
+
+        const manifest = {
+          name: "Información Técnica",
+          short_name: "Info Técnica",
+          description: "Visor de Planos & Catálogo de Repuestos SAP",
+          start_url: "./",
+          display: "standalone",
+          background_color: "#0b0e12",
+          theme_color: "#0b0e12",
+          icons: [
+            { src: iconUrl, sizes: "192x192", type: "image/png", purpose: "any" },
+            { src: iconUrl, sizes: "512x512", type: "image/png", purpose: "any" }
+          ]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+        const manifestLink = document.getElementById("pwaManifest");
+        if (manifestLink) manifestLink.href = URL.createObjectURL(blob);
+      } catch (e) {
+        console.warn("No se pudo generar manifest dinámico:", e);
+      }
+
+      const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+      const badge = document.getElementById("pwaStatusBadge");
+      if (isStandalone && badge) {
+        badge.textContent = "Instalada";
+        badge.className = "text-emerald-400";
+      }
+
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const btn = document.getElementById("installAppBtn");
+        if (btn) btn.classList.remove("hidden");
+      });
+
+      window.addEventListener("appinstalled", () => {
+        deferredInstallPrompt = null;
+        const btn = document.getElementById("installAppBtn");
+        if (btn) btn.classList.add("hidden");
+        if (badge) {
+          badge.textContent = "Instalada";
+          badge.className = "text-emerald-400";
+        }
+        showToast("App instalada correctamente.");
+      });
+
+      if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+        navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then((reg) => {
+          reg.update();
+          reg.addEventListener("updatefound", () => {
+            const newWorker = reg.installing;
+            if (!newWorker) return;
+            newWorker.addEventListener("statechange", () => {
+              if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+                showToast("Nueva versión disponible. Recargando...");
+                setTimeout(() => location.reload(), 1200);
+              }
+            });
+          });
+        }).catch((e) => {
+          console.warn("No se pudo registrar ./sw.js:", e);
+        });
+      }
+    }
+
+    function promptInstallApp() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      deferredInstallPrompt.userChoice.finally(() => {
+        deferredInstallPrompt = null;
+        const btn = document.getElementById("installAppBtn");
+        if (btn) btn.classList.add("hidden");
+      });
+    }
+
+    let loadedPdfDoc = null;
+    let pdfSelectedPages = new Set();
+    let pdfExtractedHeaders = [];
+    let pdfExtractedRows = [];
+
+    function openPdfExtractor() {
+      toggleDrawer(false);
+      if (window.pdfjsLib) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      }
+      document.getElementById("pdfExtractorModal").classList.remove("hidden");
+    }
+
+    function closePdfExtractor() {
+      document.getElementById("pdfExtractorModal").classList.add("hidden");
+    }
+
+    function switchPdfTab(tab) {
+      const pPages = document.getElementById("pdfPanelPages");
+      const pExcel = document.getElementById("pdfPanelExcel");
+      const tPages = document.getElementById("pdfTabPages");
+      const tExcel = document.getElementById("pdfTabExcel");
+      const isPages = tab === "pages";
+      pPages.classList.toggle("hidden", !isPages);
+      pExcel.classList.toggle("hidden", isPages);
+      tPages.className = isPages
+        ? "py-2 text-xs font-semibold border-b-2 border-sky-400 text-sky-300 transition"
+        : "py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition";
+      tExcel.className = !isPages
+        ? "py-2 text-xs font-semibold border-b-2 border-sky-400 text-sky-300 transition"
+        : "py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition";
+    }
+
+    async function handlePdfFileSelected(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file || !window.pdfjsLib) return;
+      document.getElementById("pdfFileInfo").textContent = `Cargando ${file.name}...`;
+      const buffer = await file.arrayBuffer();
+      loadedPdfDoc = await pdfjsLib.getDocument({ data: buffer }).promise;
+      pdfSelectedPages = new Set();
+      document.getElementById("pdfFileInfo").textContent = `${file.name} (${loadedPdfDoc.numPages} págs.)`;
+      document.getElementById("pdfPagesToolbar").classList.remove("hidden");
+
+      const grid = document.getElementById("pdfPagesGrid");
+      grid.innerHTML = "";
+      for (let p = 1; p <= loadedPdfDoc.numPages; p++) {
+        const page = await loadedPdfDoc.getPage(p);
+        const vp = page.getViewport({ scale: 0.35 });
+        const canvas = document.createElement("canvas");
+        canvas.width = vp.width;
+        canvas.height = vp.height;
+        await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+
+        const card = document.createElement("label");
+        card.className = "cursor-pointer rounded-lg border border-[#2e3644] bg-[#12161c] p-2 flex flex-col gap-1.5 hover:border-sky-400 transition";
+        card.innerHTML = `<div class="flex items-center justify-between text-[11px] font-mono text-slate-200">
+          <span>Pág. ${p}</span>
+          <input type="checkbox" class="accent-sky-400 pdf-page-chk" data-page="${p}" />
+        </div>`;
+        canvas.className = "w-full h-auto rounded border border-[#2e3644] bg-white";
+        card.appendChild(canvas);
+        card.querySelector("input").addEventListener("change", (e) => {
+          if (e.target.checked) pdfSelectedPages.add(p);
+          else pdfSelectedPages.delete(p);
+          updatePdfSelectionUI();
+        });
+        grid.appendChild(card);
+      }
+      updatePdfSelectionUI();
+    }
+
+    function toggleAllPdfPages(checked) {
+      document.querySelectorAll(".pdf-page-chk").forEach((chk) => {
+        chk.checked = checked;
+        const p = Number(chk.dataset.page);
+        if (checked) pdfSelectedPages.add(p);
+        else pdfSelectedPages.delete(p);
+      });
+      updatePdfSelectionUI();
+    }
+
+    function updatePdfSelectionUI() {
+      const count = pdfSelectedPages.size;
+      document.getElementById("pdfSelectedCount").textContent = `${count} página(s) marcada(s)`;
+      document.getElementById("btnExportSelectedPng").disabled = count === 0;
+      document.getElementById("btnExtractTable").disabled = count === 0;
+    }
+
+    async function exportSelectedPagesToPng() {
+      if (!loadedPdfDoc || pdfSelectedPages.size === 0) return;
+      const scale = Number(document.getElementById("pdfScaleSelect").value) || 3;
+      for (const p of Array.from(pdfSelectedPages).sort((a, b) => a - b)) {
+        const page = await loadedPdfDoc.getPage(p);
+        const vp = page.getViewport({ scale });
+        const canvas = document.createElement("canvas");
+        canvas.width = vp.width;
+        canvas.height = vp.height;
+        await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+        const a = document.createElement("a");
+        a.download = `plano_pag_${p}.png`;
+        a.href = canvas.toDataURL("image/png");
+        a.click();
+      }
+      showToast(`Exportadas ${pdfSelectedPages.size} lámina(s) PNG.`);
+    }
+
+    async function extractTablesFromSelectedPages() {
+      if (!loadedPdfDoc || pdfSelectedPages.size === 0) return;
+      pdfExtractedRows = [];
+      let maxCols = 0;
+      for (const p of Array.from(pdfSelectedPages).sort((a, b) => a - b)) {
+        const page = await loadedPdfDoc.getPage(p);
+        const textContent = await page.getTextContent();
+        const linesMap = {};
+        textContent.items.forEach((it) => {
+          const y = Math.round(it.transform[5] / 4) * 4;
+          if (!linesMap[y]) linesMap[y] = [];
+          linesMap[y].push({ x: it.transform[4], str: it.str.trim() });
+        });
+        Object.keys(linesMap).map(Number).sort((a, b) => b - a).forEach((y) => {
+          const cols = linesMap[y].sort((a, b) => a.x - b.x).map((c) => c.str).filter(Boolean);
+          if (cols.length > 0) {
+            if (cols.length > maxCols) maxCols = cols.length;
+            pdfExtractedRows.push(cols);
+          }
+        });
+      }
+      pdfExtractedHeaders = Array.from({ length: maxCols }, (_, i) => `Col ${i + 1}`);
+      const chkWrap = document.getElementById("pdfColumnCheckboxes");
+      chkWrap.innerHTML = pdfExtractedHeaders.map((h, i) =>
+        `<label class="px-2 py-1 rounded bg-surface-900 border border-[#2e3644] flex items-center gap-1.5 cursor-pointer">
+          <input type="checkbox" class="accent-emerald-400 pdf-col-chk" data-col="${i}" checked />
+          <span class="font-mono text-[11px]">${h}</span>
+        </label>`
+      ).join("");
+      document.getElementById("pdfTableHead").innerHTML = `<tr>${pdfExtractedHeaders.map(h => `<th class="px-2.5 py-2 border-b border-[#2e3644]">${h}</th>`).join("")}</tr>`;
+      document.getElementById("pdfTableBody").innerHTML = pdfExtractedRows.slice(0, 150).map(r =>
+        `<tr>${pdfExtractedHeaders.map((_, i) => `<td class="px-2.5 py-1.5 whitespace-nowrap">${r[i] || ""}</td>`).join("")}</tr>`
+      ).join("");
+      document.getElementById("btnDownloadXlsx").disabled = pdfExtractedRows.length === 0;
+      switchPdfTab("excel");
+      showToast(`Extraídas ${pdfExtractedRows.length} filas.`);
+    }
+
+    function downloadExtractedExcel() {
+      if (!window.XLSX || !Array.isArray(pdfExtractedRows) || pdfExtractedRows.length === 0) {
+        showToast("No hay tabla extraída para exportar.");
+        return;
+      }
+      const checkedCols = Array.from(document.querySelectorAll(".pdf-col-chk"))
+        .filter(chk => chk.checked)
+        .map(chk => Number(chk.dataset.col))
+        .filter(idx => !Number.isNaN(idx));
+
+      const colIndices = checkedCols.length > 0
+        ? checkedCols
+        : pdfExtractedHeaders.map((_, idx) => idx);
+
+      const headers = colIndices.map(i => pdfExtractedHeaders[i] || `Col ${i + 1}`);
+      const rows = pdfExtractedRows.map(r => colIndices.map(i => (r && r[i] !== undefined ? r[i] : "")));
+      const aoa = [headers, ...rows];
+
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Extraido_PDF");
+      const baseName = String(document.getElementById("pdfFileInfo")?.textContent || "extraccion_pdf")
+        .replace(/\s*\(.*?\)\s*$/, "")
+        .replace(/\.pdf$/i, "")
+        .replace(/[^a-zA-Z0-9_-]+/g, "_") || "extraccion_pdf";
+      XLSX.writeFile(wb, `${baseName}_columnas.xlsx`);
+      showToast(`Excel exportado (${rows.length} fila(s), ${colIndices.length} col(s)).`);
+    }
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      initPWA();
+      setupPinchZoom();
+      updateCacheCount();
+      currentAuthUser = getSavedSession();
+      applyAuthPermissions();
+      try {
+        const idbTags = await idbGetMeta(CACHE_TAGS_KEY);
+        if (idbTags && typeof idbTags === "object") {
+          folderTagDB = idbTags;
+        } else {
+          const savedTags = localStorage.getItem(CACHE_TAGS_KEY);
+          if (savedTags) folderTagDB = JSON.parse(savedTags);
+        }
+      } catch {}
+      updateTagDbStatus();
+
+      try {
+        const idbPlanos = await idbGetMeta(CACHE_LIST_KEY);
+        if (Array.isArray(idbPlanos) && idbPlanos.length > 0) {
+          drivePlanos = idbPlanos;
+          renderDriveTree();
+          setConnectionStatus("Caché local", "bg-amber-400");
+        } else {
+          const savedPlanos = localStorage.getItem(CACHE_LIST_KEY);
+          if (savedPlanos) {
+            drivePlanos = JSON.parse(savedPlanos);
+            renderDriveTree();
+            if (drivePlanos.length > 0) {
+              setConnectionStatus("Caché local", "bg-amber-400");
+            }
+          }
+        }
+      } catch {}
+
+      try {
+        const rawLast = localStorage.getItem(LAST_SHEET_KEY);
+        if (rawLast) {
+          const info = JSON.parse(rawLast);
+          const lbl = document.getElementById("lastOpenedLabel");
+          if (lbl && info.label) lbl.textContent = info.label;
+        }
+      } catch {}
+
+      const stage = document.getElementById("sheetStage");
+      if (stage) {
+        stage.addEventListener("click", (e) => {
+          const rect = stage.getBoundingClientRect();
+          const left = Number((((e.clientX - rect.left) / rect.width) * 100).toFixed(1));
+          const top = Number((((e.clientY - rect.top) / rect.height) * 100).toFixed(1));
+          if (e.shiftKey) {
+            copyValue(`${left}%, ${top}%`, "Coordenadas");
+            return;
+          }
+          if (addTagMode) {
+            pendingTagCoords = { left, top };
+            document.getElementById("addTagCoordsLabel").textContent = `Posición: ${left}%, ${top}%`;
+            document.getElementById("addTagInput").value = "";
+            document.getElementById("addTagModal").classList.remove("hidden");
+            document.getElementById("addTagInput").focus();
+          }
+        });
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          closeModal();
+          closeAddTagModal();
+          closePdfExtractor();
+          cancelAddTagMode();
+        }
+      });
+
+      window.addEventListener("resize", applyZoom);
+      if (navigator.onLine) {
+        setTimeout(() => loadFromDrive(false), 150);
+      } else {
+        setConnectionStatus(drivePlanos.length > 0 ? "Offline (caché)" : "Sin conexión", drivePlanos.length > 0 ? "bg-amber-400" : "bg-rose-400");
+      }
+
+      if (window.PT && typeof window.PT.init === "function") {
+        window.PT.init();
+      }
+    });
+
+    // --- MÓDULO INTEGRADO: PLANOS TÉCNICOS & QR ---
+    window.PT = (function () {
+      const SCRIPT_URL = DRIVE_API_URL;
+      const STORAGE_KEY = 'planos_qr_state_v5';
+      const LOCAL_PATHS_KEY = 'planos_qr_local_paths_v1';
+
+      let ptState = { items: [], lastSync: null };
+      let localSavedPaths = new Set();
+      let typeFilter = 'all';
+      let openFolders = new Set();
+      let allExpanded = false;
+      let currentQRItem = null;
+      let currentOpenPDFItem = null;
+      let currentOpenPDFBytes = null;
+      let rootDirHandleCache = null;
+      let catalogDownloadAborted = false;
+      let isCatalogDownloading = false;
+      let currentExcelSheets = {};
+      let pdfState = {
+        doc: null, pageNum: 1, scale: 1, renderedScale: 1,
+        tx: 0, ty: 0, rotation: 0, textCache: [],
+        matches: [], matchIdx: -1, query: '', renderTask: null
+      };
+
+      const toast = (m) => (typeof showToast === 'function' ? showToast(m) : console.log(m));
+
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(ptState)); } catch (e) {}
+      }
+      function persistLocalPaths() {
+        try { localStorage.setItem(LOCAL_PATHS_KEY, JSON.stringify([...localSavedPaths])); } catch (e) {}
+      }
+      function closeModal(id) {
+        const m = document.getElementById(id);
+        if (!m) return;
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      }
+
+      function openLocalHandleDB() {
+        return new Promise((resolve, reject) => {
+          if (!('indexedDB' in window)) return reject(new Error('IndexedDB no disponible'));
+          const req = indexedDB.open('PlanosLocalFS_v1', 1);
+          req.onupgradeneeded = () => {
+            if (!req.result.objectStoreNames.contains('handles')) req.result.createObjectStore('handles');
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+      async function saveRootDirHandle(handle) {
+        rootDirHandleCache = handle;
+        const db = await openLocalHandleDB();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction('handles', 'readwrite');
+          tx.objectStore('handles').put(handle, 'rootDir');
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      }
+      async function getStoredRootDirHandle() {
+        if (rootDirHandleCache) return rootDirHandleCache;
+        const db = await openLocalHandleDB();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction('handles', 'readonly');
+          const req = tx.objectStore('handles').get('rootDir');
+          req.onsuccess = () => { rootDirHandleCache = req.result || null; resolve(rootDirHandleCache); };
+          req.onerror = () => reject(req.error);
+        });
+      }
+      function sanitizeSegment(seg) {
+        return String(seg || '').replace(/[<>:"/\\|?*\u0000-\u001F]/g, '_').trim();
+      }
+      function getItemFolderParts(item) {
+        return (item.section || 'General').split(' / ').map(s => sanitizeSegment(s)).filter(Boolean);
+      }
+      function getItemFileName(item) {
+        let base = sanitizeSegment((item.name || 'plano').replace(/\.pdf$/i, ''));
+        return `${base || 'plano'}.pdf`;
+      }
+      function getItemLogicalPath(item) {
+        const parts = getItemFolderParts(item);
+        const file = getItemFileName(item);
+        return parts.length ? `${parts.join('/')} / ${file}` : file;
+      }
+      async function ensureDirPermission(handle, mode = 'read', askIfNeeded = false) {
+        if (!handle || typeof handle.queryPermission !== 'function') return false;
+        let perm = await handle.queryPermission({ mode });
+        if (perm === 'granted') return true;
+        if (askIfNeeded && typeof handle.requestPermission === 'function') {
+          perm = await handle.requestPermission({ mode });
+          return perm === 'granted';
+        }
+        return false;
+      }
+      async function chooseLocalRootFolder(showFeedback = true) {
+        if (typeof window.showDirectoryPicker !== 'function') {
+          if (showFeedback) toast('Este navegador no soporta carpetas locales (usa Chrome/Edge).');
+          return null;
+        }
+        try {
+          const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+          await saveRootDirHandle(handle);
+          updateLocalFolderLabel();
+          if (showFeedback) toast(`Carpeta vinculada: ${handle.name}`);
+          return handle;
+        } catch (err) {
+          if (err && err.name !== 'AbortError' && showFeedback) toast('No se pudo vincular la carpeta.');
+          return null;
+        }
+      }
+      async function updateLocalFolderLabel() {
+        const btn = document.getElementById('pt-local-folder-btn');
+        if (!btn) return;
+        if (typeof window.showDirectoryPicker !== 'function') {
+          btn.textContent = '📁 Sin soporte FS';
+          return;
+        }
+        try {
+          const h = await getStoredRootDirHandle();
+          btn.textContent = h ? `📁 ${h.name}` : '📁 Carpeta local';
+        } catch (e) {
+          btn.textContent = '📁 Carpeta local';
+        }
+      }
+      async function getSubdirectoryHandle(rootHandle, folderParts, create = false) {
+        let curr = rootHandle;
+        for (const part of folderParts) curr = await curr.getDirectoryHandle(part, { create });
+        return curr;
+      }
+      async function checkLocalPDFExists(rootHandle, item) {
+        try {
+          const dir = await getSubdirectoryHandle(rootHandle, getItemFolderParts(item), false);
+          const fh = await dir.getFileHandle(getItemFileName(item), { create: false });
+          return (await fh.getFile()).size > 0;
+        } catch (e) { return false; }
+      }
+      async function readLocalPDFBytes(item) {
+        if (typeof window.showDirectoryPicker !== 'function') return null;
+        const root = await getStoredRootDirHandle();
+        if (!root || !(await ensureDirPermission(root, 'read', false))) return null;
+        try {
+          const dir = await getSubdirectoryHandle(root, getItemFolderParts(item), false);
+          const fh = await dir.getFileHandle(getItemFileName(item), { create: false });
+          const bytes = new Uint8Array(await (await fh.getFile()).arrayBuffer());
+          const lp = getItemLogicalPath(item);
+          if (!localSavedPaths.has(lp)) { localSavedPaths.add(lp); persistLocalPaths(); }
+          return bytes;
+        } catch (e) { return null; }
+      }
+      async function writeLocalPDFBytes(item, bytes, rootOverride = null, skipRender = false) {
+        if (typeof window.showDirectoryPicker !== 'function') throw new Error('Tu navegador no admite guardar en carpetas locales.');
+        let root = rootOverride || await getStoredRootDirHandle();
+        if (!root) {
+          root = await chooseLocalRootFolder(false);
+          if (!root) throw new Error('Debes seleccionar una carpeta base en tu dispositivo.');
+        }
+        if (!(await ensureDirPermission(root, 'readwrite', true))) throw new Error('Permiso de escritura denegado.');
+        const dir = await getSubdirectoryHandle(root, getItemFolderParts(item), true);
+        const fh = await dir.getFileHandle(getItemFileName(item), { create: true });
+        const writable = await fh.createWritable();
+        await writable.write(bytes);
+        await writable.close();
+        const lp = getItemLogicalPath(item);
+        localSavedPaths.add(lp);
+        if (!skipRender) { persistLocalPaths(); updateLocalFolderLabel(); render(); }
+        return lp;
+      }
+
+      function fetchAppsScriptJSONP(params = {}, timeoutMs = 45000) {
+        return new Promise((resolve, reject) => {
+          const cbName = 'pt_gs_cb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+          const script = document.createElement('script');
+          const timer = setTimeout(() => { cleanup(); reject(new Error('Tiempo de espera agotado con Drive')); }, timeoutMs);
+          function cleanup() { clearTimeout(timer); delete window[cbName]; script.remove(); }
+          window[cbName] = (data) => { cleanup(); resolve(data); };
+          const url = new URL(SCRIPT_URL);
+          Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+          url.searchParams.set('callback', cbName);
+          script.src = url.toString();
+          script.onerror = () => { cleanup(); reject(new Error('No se pudo conectar con Apps Script')); };
+          document.head.appendChild(script);
+        });
+      }
+      async function fetchAppsScript(params = {}, timeoutMs = 45000) {
+        const url = new URL(SCRIPT_URL);
+        Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+        url.searchParams.set('_t', String(Date.now()));
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), timeoutMs);
+        try {
+          const res = await fetch(url.toString(), { method: 'GET', redirect: 'follow', signal: ctrl.signal });
+          clearTimeout(t);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const text = await res.text();
+          return JSON.parse(text);
+        } catch (fetchErr) {
+          clearTimeout(t);
+          try {
+            return await fetchAppsScriptJSONP(params, timeoutMs);
+          } catch (jsonpErr) {
+            throw new Error(fetchErr && fetchErr.message ? fetchErr.message : jsonpErr.message);
+          }
+        }
+      }
+      function ptEscapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+      async function fetchRemotePDFBytes(item) {
+        const res = await fetchAppsScript({ fileId: item.id }, 45000);
+        const errMsg = res && typeof res.error === 'object'
+          ? (res.error.message || JSON.stringify(res.error))
+          : (res && res.error ? String(res.error) : 'No se pudo cargar el archivo');
+        if (!res || res.ok === false) throw new Error(errMsg);
+        let rawB64 = String(res.data || res.base64 || res.content || res.dataUrl || '').trim();
+        if (rawB64.includes(',')) rawB64 = rawB64.split(',').pop().trim();
+        rawB64 = rawB64.replace(/\s+/g, '');
+        if (!rawB64) throw new Error(errMsg);
+        let binary;
+        try {
+          binary = atob(rawB64);
+        } catch (e) {
+          throw new Error('Base64 inválido recibido desde Apps Script.');
+        }
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        if (bytes.length === 0) throw new Error('El archivo PDF recibido está vacío.');
+        return bytes;
+      }
+
+      async function downloadPDFToDevice(id) {
+        const item = ptState.items.find(x => x.id === id);
+        if (!item) return;
+        if (typeof window.showDirectoryPicker !== 'function') { toast('Usa Chrome/Edge para guardar en carpetas.'); return; }
+        try {
+          let root = await getStoredRootDirHandle();
+          if (!root) { root = await chooseLocalRootFolder(false); if (!root) return; }
+          toast('Guardando PDF en dispositivo...');
+          const bytes = (currentOpenPDFItem && currentOpenPDFItem.id === item.id && currentOpenPDFBytes)
+            ? currentOpenPDFBytes
+            : await fetchRemotePDFBytes(item);
+          const savedPath = await writeLocalPDFBytes(item, bytes, root, false);
+          toast(`Guardado en: ${savedPath}`);
+        } catch (err) {
+          if (err && err.name !== 'AbortError') toast(err.message || 'Error al guardar PDF');
+        }
+      }
+      async function saveCurrentOpenPDF() {
+        if (currentOpenPDFItem) await downloadPDFToDevice(currentOpenPDFItem.id);
+      }
+
+      function cancelCatalogDownload() {
+        catalogDownloadAborted = true;
+        document.getElementById('pt-cat-dl-status').textContent = 'Deteniendo...';
+      }
+      async function downloadAllCatalog() {
+        if (isCatalogDownloading) return;
+        if (typeof window.showDirectoryPicker !== 'function') { toast('Usa Chrome/Edge para carpetas locales.'); return; }
+        const pdfItems = ptState.items.filter(it => detectType(it) !== 'excel');
+        if (!pdfItems.length) { toast('No hay planos PDF para descargar.'); return; }
+        let root = await getStoredRootDirHandle();
+        if (!root) { root = await chooseLocalRootFolder(false); if (!root) return; }
+        if (!(await ensureDirPermission(root, 'readwrite', true))) { toast('Permiso denegado.'); return; }
+
+        isCatalogDownloading = true; catalogDownloadAborted = false;
+        const modal = document.getElementById('pt-catalog-dl-modal');
+        const statusEl = document.getElementById('pt-cat-dl-status');
+        const currentEl = document.getElementById('pt-cat-dl-current');
+        const pctEl = document.getElementById('pt-cat-dl-pct');
+        const barEl = document.getElementById('pt-cat-dl-bar');
+        const exEl = document.getElementById('pt-cat-stat-existing');
+        const dlEl = document.getElementById('pt-cat-stat-downloaded');
+        const errEl = document.getElementById('pt-cat-stat-errors');
+        const cancelBtn = document.getElementById('pt-cat-dl-cancel-btn');
+        const closeBtn = document.getElementById('pt-cat-dl-close-btn');
+
+        statusEl.textContent = `Escaneando ${pdfItems.length} planos...`;
+        currentEl.textContent = `Carpeta base: ${root.name}`;
+        pctEl.textContent = '0%'; barEl.style.width = '0%';
+        exEl.textContent = '0'; dlEl.textContent = '0'; errEl.textContent = '0';
+        cancelBtn.classList.remove('hidden'); closeBtn.classList.add('hidden');
+        modal.classList.remove('hidden'); modal.classList.add('flex');
+
+        const missing = []; let existingCount = 0; const verified = new Set();
+        for (let i = 0; i < pdfItems.length; i++) {
+          if (catalogDownloadAborted) break;
+          const it = pdfItems[i]; const lp = getItemLogicalPath(it);
+          currentEl.textContent = `Verificando: ${lp}`;
+          if (await checkLocalPDFExists(root, it)) { existingCount++; verified.add(lp); exEl.textContent = String(existingCount); }
+          else missing.push(it);
+        }
+        localSavedPaths = verified; persistLocalPaths(); render();
+        if (catalogDownloadAborted || !missing.length || !navigator.onLine) {
+          pctEl.textContent = missing.length ? '0%' : '100%';
+          barEl.style.width = missing.length ? '0%' : '100%';
+          statusEl.textContent = !missing.length ? `Catálogo completo (${existingCount} en local)` : 'Escaneo finalizado.';
+          cancelBtn.classList.add('hidden'); closeBtn.classList.remove('hidden');
+          isCatalogDownloading = false; return;
+        }
+        let downloadedCount = 0, errorCount = 0;
+        for (let i = 0; i < missing.length; i++) {
+          if (catalogDownloadAborted) break;
+          const it = missing[i]; const pct = Math.round((i / missing.length) * 100);
+          pctEl.textContent = `${pct}%`; barEl.style.width = `${pct}%`;
+          statusEl.textContent = `Descargando ${i + 1} de ${missing.length}...`;
+          currentEl.textContent = getItemLogicalPath(it);
+          try {
+            const bytes = await fetchRemotePDFBytes(it);
+            await writeLocalPDFBytes(it, bytes, root, true);
+            downloadedCount++; dlEl.textContent = String(downloadedCount);
+          } catch (e) { errorCount++; errEl.textContent = String(errorCount); }
+          if ((i + 1) % 3 === 0 || i === missing.length - 1) { persistLocalPaths(); render(); }
+        }
+        persistLocalPaths(); updateLocalFolderLabel(); render();
+        pctEl.textContent = '100%'; barEl.style.width = '100%';
+        statusEl.textContent = `Listo: ${existingCount + downloadedCount} planos en dispositivo.`;
+        cancelBtn.classList.add('hidden'); closeBtn.classList.remove('hidden');
+        isCatalogDownloading = false;
+      }
+
+      function detectType(item) {
+        if (item.kind === 'excel' || /\.(xlsx|xls|xlsm|ods|csv)$/i.test(item.name || '')) return 'excel';
+        const h = ((item.section || '') + ' ' + (item.name || '')).toLowerCase();
+        if (/el[eé]ctric|elec\b|^el[-_]|tablero|\bplc\b|potencia|variador|control/i.test(h)) return 'electrico';
+        return 'mecanico';
+      }
+      function setTypeFilter(t) {
+        typeFilter = t;
+        ['all', 'electrico', 'mecanico', 'excel'].forEach(k => {
+          const btn = document.getElementById('pt-flt-' + k);
+          if (!btn) return;
+          btn.className = k === t
+            ? 'px-2 py-1 rounded text-[10px] font-semibold bg-amber-500 text-slate-950 shrink-0'
+            : 'px-2 py-1 rounded text-[10px] font-semibold bg-surface-800 text-slate-300 hover:bg-surface-700 shrink-0';
+        });
+        render();
+      }
+      function updateFilterDropdowns() {
+        const sel = document.getElementById('pt-area-filter');
+        if (!sel) return;
+        const prev = sel.value;
+        const areas = [...new Set(ptState.items.map(it => (it.section || 'General').split(' / ')[0].trim()))].sort();
+        sel.innerHTML = '<option value="all">Todas las áreas</option>' + areas.map(a => `<option value="${a}">${a}</option>`).join('');
+        if (areas.includes(prev)) sel.value = prev;
+      }
+      function getFilteredItems() {
+        const inp = document.getElementById('pt-search-input');
+        const q = (inp ? inp.value : '').trim().toLowerCase();
+        const areaVal = (document.getElementById('pt-area-filter') || {}).value || 'all';
+        const clr = document.getElementById('pt-clear-search');
+        if (clr) clr.classList.toggle('hidden', !q);
+        return ptState.items.filter(it => {
+          const t = detectType(it);
+          if (typeFilter !== 'all' && t !== typeFilter) return false;
+          const rootArea = (it.section || 'General').split(' / ')[0].trim();
+          if (areaVal !== 'all' && rootArea !== areaVal) return false;
+          if (q && !`${it.name} ${it.section} ${t}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+      }
+      function toggleFolder(sec) {
+        if (openFolders.has(sec)) openFolders.delete(sec); else openFolders.add(sec);
+        render();
+      }
+      function toggleAllFolders() {
+        const filtered = getFilteredItems();
+        if (allExpanded) { openFolders.clear(); allExpanded = false; }
+        else {
+          filtered.forEach(it => {
+            let acc = '';
+            (it.section || 'General').split(' / ').map(s => s.trim()).filter(Boolean).forEach(p => {
+              acc = acc ? `${acc} / ${p}` : p; openFolders.add(acc);
+            });
+          });
+          allExpanded = true;
+        }
+        render();
+      }
+      function buildFolderTree(items) {
+        const root = { name: 'root', path: '', children: {}, files: [], totalCount: 0 };
+        items.forEach(it => {
+          let node = root; node.totalCount++;
+          (it.section || 'General').split(' / ').map(s => s.trim()).filter(Boolean).forEach(part => {
+            const np = node.path ? `${node.path} / ${part}` : part;
+            if (!node.children[part]) node.children[part] = { name: part, path: np, children: {}, files: [], totalCount: 0 };
+            node = node.children[part]; node.totalCount++;
+          });
+          node.files.push(it);
+        });
+        return root;
+      }
+      function renderTreeNode(node, depth, forceOpen) {
+        const childKeys = Object.keys(node.children).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+        const files = [...node.files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+        const isOpen = forceOpen || openFolders.has(node.path);
+        const safePath = node.path.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const pad = 6 + depth * 10;
+
+        let inner = '';
+        if (isOpen) {
+          inner = childKeys.map(k => renderTreeNode(node.children[k], depth + 1, forceOpen)).join('') +
+            files.map(it => {
+              const t = detectType(it);
+              const isExcel = t === 'excel';
+              const isSaved = !isExcel && localSavedPaths.has(getItemLogicalPath(it));
+              const cleanName = it.name.replace(/\.(pdf|xlsx|xls|xlsm|ods|csv)$/i, '');
+              const tag = isExcel ? '📊' : (t === 'electrico' ? '⚡' : '⚙️');
+              return `
+                <div class="rounded-md bg-surface-950/90 border border-[#2e3644]/80 p-1.5 mt-1 space-y-1" style="margin-left:${pad}px">
+                  <div class="flex items-center justify-between gap-1.5 min-w-0">
+                    <span class="truncate text-[11px] text-slate-200 font-medium">${tag} ${cleanName}</span>
+                    ${isSaved ? '<span class="text-[9px] text-emerald-400 shrink-0">💾</span>' : ''}
+                  </div>
+                  <div class="flex items-center gap-1">
+                    ${isExcel
+                      ? `<button type="button" onclick="PT.openExcel('${it.id}')" class="flex-1 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 text-[10px] font-semibold text-emerald-300">Ver Tabla</button>`
+                      : `<button type="button" onclick="PT.openPDF('${it.id}')" class="flex-1 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/30 text-[10px] font-semibold text-amber-300">Ver Plano</button>
+                         <button type="button" onclick="PT.downloadPDFToDevice('${it.id}')" title="Guardar offline" class="px-2 py-1 rounded bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/30 text-[10px] text-sky-300">💾</button>`}
+                    <button type="button" onclick="PT.openSingleQR('${it.id}')" title="Etiqueta QR" class="px-2 py-1 rounded bg-surface-800 hover:bg-surface-700 border border-[#2e3644] text-[10px] text-slate-200">QR</button>
+                  </div>
+                </div>`;
+            }).join('');
+        }
+        return `
+          <div>
+            <button type="button" onclick="PT.toggleFolder('${safePath}')" class="w-full py-1.5 pr-2 rounded-md hover:bg-surface-800 flex items-center justify-between gap-1.5 text-left" style="padding-left:${pad}px">
+              <span class="flex items-center gap-1.5 min-w-0">
+                <span class="text-amber-400 text-xs shrink-0">${isOpen ? '📂' : '📁'}</span>
+                <span class="truncate text-xs ${depth === 0 ? 'font-semibold text-white' : 'text-slate-200'}">${node.name}</span>
+              </span>
+              <span class="font-mono text-[10px] text-slate-400 shrink-0">${node.totalCount}</span>
+            </button>
+            ${inner}
+          </div>`;
+      }
+      function render() {
+        const container = document.getElementById('planosCompletosTreeContainer');
+        const countLbl = document.getElementById('planosCompletosCountLabel');
+        const homePtBadge = document.getElementById('homePlanosCompletosCountBadge');
+        const btnAll = document.getElementById('pt-toggle-folders-btn');
+        const syncLbl = document.getElementById('pt-sync-status');
+        if (!container) return;
+        const filtered = getFilteredItems();
+        if (countLbl) countLbl.textContent = String(filtered.length);
+        if (homePtBadge) homePtBadge.textContent = `${ptState.items.length} ${ptState.items.length === 1 ? 'archivo' : 'archivos'} en Drive`;
+        if (btnAll) btnAll.textContent = allExpanded ? 'Contraer todas' : 'Expandir todas';
+        if (syncLbl && ptState.lastSync) syncLbl.textContent = `${ptState.items.length} archivos · Sync ${ptState.lastSync}`;
+        if (!filtered.length) {
+          container.innerHTML = `<p class="text-[11px] text-slate-500 px-1.5 py-2">${ptState.items.length ? 'Sin resultados para este filtro.' : 'Pulsa Sync para cargar los planos.'}</p>`;
+          return;
+        }
+        const tree = buildFolderTree(filtered);
+        const q = (document.getElementById('pt-search-input') || {}).value || '';
+        container.innerHTML = Object.keys(tree.children).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+          .map(k => renderTreeNode(tree.children[k], 0, Boolean(q.trim()))).join('');
+      }
+      async function syncDrive(silent = false) {
+        const syncLbl = document.getElementById('pt-sync-status');
+        if (syncLbl) syncLbl.textContent = 'Sincronizando...';
+        try {
+          const data = await fetchAppsScript({ mode: 'planos' }, 30000);
+          if (data.error) throw new Error(data.error);
+          ptState.items = data.items || [];
+          ptState.lastSync = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          saveState(); updateFilterDropdowns(); render();
+          if (!silent) toast(`Planos sincronizados: ${ptState.items.length}`);
+        } catch (err) {
+          if (syncLbl) syncLbl.textContent = ptState.items.length ? `Offline · ${ptState.items.length} archivos` : 'Sin conexión';
+          if (!silent) toast('Error planos: ' + err.message);
+        }
+      }
+
+      const getPlanPermanentUrl = (item) => item.viewUrl || item.url;
+      function openSingleQR(id) {
+        const item = ptState.items.find(x => x.id === id);
+        if (!item || !window.QRCode) return;
+        currentQRItem = item;
+        document.getElementById('pt-qr-plan-name').textContent = item.name.replace(/\.(pdf|xlsx|xls|xlsm|ods|csv)$/i, '');
+        document.getElementById('pt-qr-plan-section').textContent = item.section;
+        const box = document.getElementById('pt-qr-single-box');
+        box.innerHTML = '';
+        new QRCode(box, { text: getPlanPermanentUrl(item), width: 190, height: 190, correctLevel: QRCode.CorrectLevel.M });
+        const m = document.getElementById('pt-qr-modal'); m.classList.remove('hidden'); m.classList.add('flex');
+      }
+      function downloadSingleQR() {
+        const canvas = document.querySelector('#pt-qr-single-box canvas');
+        if (!canvas || !currentQRItem) return;
+        const a = document.createElement('a');
+        a.download = `QR_${currentQRItem.name.replace(/\.(pdf|xlsx|xls|xlsm|ods|csv)$/i, '')}.png`;
+        a.href = canvas.toDataURL('image/png'); a.click();
+      }
+      function printSingleQR() {
+        if (!currentQRItem || !window.QRCode) return;
+        document.getElementById('pt-batch-folder-select').innerHTML = `<option value="single">${currentQRItem.name.replace(/\.(pdf|xlsx|xls|xlsm|ods|csv)$/i, '')}</option>`;
+        document.getElementById('pt-batch-count-badge').textContent = '1 QR';
+        const area = document.getElementById('pt-print-area'); area.innerHTML = '';
+        const card = document.createElement('div'); card.className = 'border-2 border-black p-4 rounded-xl text-center bg-white text-black max-w-xs mx-auto';
+        const qDiv = document.createElement('div'); qDiv.className = 'flex justify-center mb-2'; card.appendChild(qDiv);
+        new QRCode(qDiv, { text: getPlanPermanentUrl(currentQRItem), width: 170, height: 170 });
+        const titleEl = document.createElement('div');
+        titleEl.className = 'font-bold text-sm mt-2';
+        titleEl.textContent = currentQRItem.name.replace(/\.(pdf|xlsx|xls|xlsm|ods|csv)$/i, '');
+        const secEl = document.createElement('div');
+        secEl.className = 'text-xs text-gray-600';
+        secEl.textContent = currentQRItem.section || '';
+        card.appendChild(titleEl);
+        card.appendChild(secEl);
+        area.appendChild(card);
+        closeModal('pt-qr-modal');
+        const bm = document.getElementById('pt-batch-modal'); bm.classList.remove('hidden'); bm.classList.add('flex');
+        setTimeout(() => window.print(), 300);
+      }
+      function openBatchPrintModal() {
+        if (!ptState.items.length) { toast('No hay planos cargados para QR.'); return; }
+        const folderPaths = new Set();
+        ptState.items.forEach(it => {
+          let acc = '';
+          (it.section || 'General').split(' / ').map(s => s.trim()).filter(Boolean).forEach(p => {
+            acc = acc ? `${acc} / ${p}` : p; folderPaths.add(acc);
+          });
+        });
+        const sorted = [...folderPaths].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+        const sel = document.getElementById('pt-batch-folder-select');
+        sel.innerHTML = `<option value="__filtered__">Filtro actual (${getFilteredItems().length})</option>` +
+          sorted.map(p => `<option value="${p}">${p}</option>`).join('');
+        renderBatchQRCards();
+        const bm = document.getElementById('pt-batch-modal'); bm.classList.remove('hidden'); bm.classList.add('flex');
+      }
+      function renderBatchQRCards() {
+        const selVal = document.getElementById('pt-batch-folder-select').value;
+        const items = selVal === '__filtered__'
+          ? getFilteredItems()
+          : ptState.items.filter(it => (it.section || 'General') === selVal || (it.section || 'General').startsWith(selVal + ' / '));
+        document.getElementById('pt-batch-count-badge').textContent = `${items.length} QRs`;
+        const area = document.getElementById('pt-print-area'); area.innerHTML = '';
+        items.forEach(it => {
+          const card = document.createElement('div'); card.className = 'border border-[#2e3644] bg-white text-black p-3 rounded-xl text-center flex flex-col items-center justify-between';
+          const qDiv = document.createElement('div'); qDiv.className = 'mb-2'; card.appendChild(qDiv);
+          new QRCode(qDiv, { text: getPlanPermanentUrl(it), width: 115, height: 115, correctLevel: QRCode.CorrectLevel.L });
+          const meta = document.createElement('div');
+          meta.innerHTML = `<div class="font-bold text-[11px] leading-tight">${it.name.replace(/\.(pdf|xlsx|xls|xlsm|ods|csv)$/i, '')}</div><div class="text-[9px] text-gray-600 mt-0.5 truncate max-w-[130px]">${it.section}</div>`;
+          card.appendChild(meta); area.appendChild(card);
+        });
+      }
+
+      async function openExcel(id) {
+        const item = ptState.items.find(x => x.id === id);
+        if (!item) return;
+        const modal = document.getElementById('pt-excel-modal'); modal.classList.remove('hidden'); modal.classList.add('flex');
+        document.getElementById('pt-excel-title').textContent = item.name.replace(/\.(xlsx|xls|xlsm|ods|csv)$/i, '');
+        document.getElementById('pt-excel-subtitle').textContent = `${item.section} · Descargando...`;
+        document.getElementById('pt-excel-external-link').href = getPlanPermanentUrl(item);
+        document.getElementById('pt-excel-toolbar').classList.add('hidden');
+        document.getElementById('pt-excel-search').value = '';
+        document.getElementById('pt-excel-body').innerHTML = '<div class="text-center py-12 text-xs text-slate-400">Cargando tabla Excel...</div>';
+        try {
+          const bytes = await fetchRemotePDFBytes(item);
+          const wb = XLSX.read(bytes, { type: 'array' });
+          const sheets = {};
+          wb.SheetNames.forEach(n => {
+            sheets[n] = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '' }).filter(r => r.some(c => String(c).trim() !== ''));
+          });
+          currentExcelSheets = sheets;
+          const names = Object.keys(sheets);
+          document.getElementById('pt-excel-subtitle').textContent = `${item.section} · ${names.length} hoja(s)`;
+          document.getElementById('pt-excel-sheet-select').innerHTML = names.map(s => `<option value="${s.replace(/"/g, '&quot;')}">${s}</option>`).join('');
+          const tb = document.getElementById('pt-excel-toolbar'); tb.classList.remove('hidden'); tb.classList.add('flex');
+          renderExcelTable();
+        } catch (err) {
+          document.getElementById('pt-excel-body').innerHTML = `<div class="text-center py-10 text-xs text-rose-400">${err.message}</div>`;
+        }
+      }
+      function renderExcelTable() {
+        const sheetName = document.getElementById('pt-excel-sheet-select').value;
+        const rows = currentExcelSheets[sheetName] || [];
+        const q = (document.getElementById('pt-excel-search').value || '').trim().toLowerCase();
+        const body = document.getElementById('pt-excel-body');
+        if (!rows.length) { body.innerHTML = '<div class="text-center text-xs text-slate-500 py-8">Hoja sin datos.</div>'; return; }
+        const headers = rows[0];
+        const dataRows = rows.slice(1).filter(r => !q || r.some(c => String(c).toLowerCase().includes(q)));
+        document.getElementById('pt-excel-count-badge').textContent = `${dataRows.length} fila(s)`;
+        const th = headers.map(h => `<th class="px-3 py-2 text-left text-[11px] font-bold uppercase text-emerald-300 bg-[#12161c] border-b border-[#2e3644] whitespace-nowrap sticky top-0">${String(h || '—')}</th>`).join('');
+        const tr = dataRows.slice(0, 400).map(r => `<tr class="hover:bg-surface-800/40">${headers.map((_, i) => `<td class="px-3 py-2 text-xs text-slate-200 border-b border-[#2e3644]/60 whitespace-nowrap">${String(r[i] ?? '')}</td>`).join('')}</tr>`).join('');
+        body.innerHTML = `<div class="overflow-x-auto rounded-xl border border-[#2e3644]"><table class="min-w-full border-collapse"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>`;
+      }
+
+      function applyZoomTransform() {
+        const wrap = document.getElementById('pt-pdf-canvas-wrap');
+        if (wrap) wrap.style.transform = `translate3d(${pdfState.tx}px, ${pdfState.ty}px, 0) scale(${pdfState.scale})`;
+        const resetBtn = document.getElementById('pt-pdf-reset-zoom-btn');
+        if (resetBtn) {
+          if (pdfState.scale > 1.05) { resetBtn.textContent = `${Math.round(pdfState.scale * 100)}% ✕`; resetBtn.classList.remove('hidden'); }
+          else resetBtn.classList.add('hidden');
+        }
+      }
+      function resetPDFTransform() {
+        pdfState.scale = 1; pdfState.tx = 0; pdfState.ty = 0; applyZoomTransform();
+        if (pdfState.renderedScale > 1.15) renderPDFPage(1);
+      }
+      function zoomPDF(delta) {
+        if (!pdfState.doc) return;
+        const next = Math.min(6, Math.max(1, +(pdfState.scale + delta).toFixed(2)));
+        pdfState.scale = next;
+        if (next <= 1.05) {
+          resetPDFTransform();
+          return;
+        }
+        applyZoomTransform();
+        clearTimeout(window._ptHdZoomTimer);
+        window._ptHdZoomTimer = setTimeout(() => {
+          const z = pdfState.scale > 1.1 ? Math.min(6, pdfState.scale) : 1;
+          if (Math.abs(z - pdfState.renderedScale) > 0.25) renderPDFPage(z);
+        }, 120);
+      }
+      function showSwipeBadge() {
+        const b = document.getElementById('pt-pdf-swipe-badge');
+        if (!b || !pdfState.doc) return;
+        b.textContent = `Página ${pdfState.pageNum} / ${pdfState.doc.numPages}`;
+        b.style.opacity = '1';
+        clearTimeout(b._tm);
+        b._tm = setTimeout(() => { b.style.opacity = '0'; }, 1200);
+      }
+      function syncPageControls() {
+        if (!pdfState.doc) return;
+        const total = pdfState.doc.numPages;
+        const slider = document.getElementById('pt-pdf-page-slider');
+        const input = document.getElementById('pt-pdf-page-input');
+        const totalEl = document.getElementById('pt-pdf-total-pages');
+        if (slider) { slider.max = total; slider.value = pdfState.pageNum; }
+        if (input) { input.max = total; input.value = pdfState.pageNum; }
+        if (totalEl) totalEl.textContent = `/ ${total}`;
+      }
+      async function renderPDFPage(targetZoom = 1) {
+        if (!pdfState.doc) return;
+        if (pdfState.renderTask) { try { pdfState.renderTask.cancel(); } catch (e) {} }
+        const page = await pdfState.doc.getPage(pdfState.pageNum);
+        const vpBox = document.getElementById('pt-pdf-viewport');
+        const baseVp = page.getViewport({ scale: 1, rotation: pdfState.rotation });
+        const fitScale = Math.min(Math.max(200, vpBox.clientWidth - 8) / baseVp.width, Math.max(200, vpBox.clientHeight - 8) / baseVp.height);
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        const finalScale = Math.min(fitScale * dpr * Math.max(1, targetZoom), 6500 / Math.max(baseVp.width, baseVp.height, 1));
+        const cssVp = page.getViewport({ scale: fitScale, rotation: pdfState.rotation });
+        const renderVp = page.getViewport({ scale: finalScale, rotation: pdfState.rotation });
+        const canvas = document.getElementById('pt-pdf-canvas');
+        const wrap = document.getElementById('pt-pdf-canvas-wrap');
+        canvas.width = Math.floor(renderVp.width); canvas.height = Math.floor(renderVp.height);
+        canvas.style.width = `${Math.floor(cssVp.width)}px`; canvas.style.height = `${Math.floor(cssVp.height)}px`;
+        wrap.style.width = `${Math.floor(cssVp.width)}px`; wrap.style.height = `${Math.floor(cssVp.height)}px`;
+        pdfState.renderedScale = targetZoom; syncPageControls();
+        const task = page.render({ canvasContext: canvas.getContext('2d', { alpha: false }), viewport: renderVp });
+        pdfState.renderTask = task;
+        try { await task.promise; } catch (e) { if (e && e.name === 'RenderingCancelledException') return; }
+        const hl = document.getElementById('pt-pdf-highlight-layer'); hl.innerHTML = '';
+        if (pdfState.query) {
+          pdfState.matches.filter(m => m.page === pdfState.pageNum).forEach(m => {
+            const tx = pdfjsLib.Util.transform(cssVp.transform, m.item.transform);
+            const fh = Math.hypot(tx[2], tx[3]) || 12;
+            const box = document.createElement('div');
+            const isCurr = pdfState.matches[pdfState.matchIdx] === m;
+            box.style.cssText = `position:absolute;left:${tx[4]-2}px;top:${tx[5]-fh}px;width:${Math.max(18,(m.item.width||30)*fitScale+4)}px;height:${fh+4}px;border-radius:3px;background:${isCurr?'rgba(245,158,11,0.55)':'rgba(250,204,21,0.35)'};border:${isCurr?'2px solid #f59e0b':'1px solid #eab308'};`;
+            hl.appendChild(box);
+          });
+        }
+      }
+      async function fitAndRenderPDF() {
+        if (!pdfState.doc) return;
+        pdfState.scale = 1; pdfState.tx = 0; pdfState.ty = 0; applyZoomTransform();
+        await renderPDFPage(1);
+      }
+      async function openPDF(id) {
+        const item = ptState.items.find(x => x.id === id);
+        if (!item) return;
+        if (typeof toggleDrawer === 'function') toggleDrawer(false);
+        if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        currentOpenPDFItem = item; currentOpenPDFBytes = null;
+        const modal = document.getElementById('pt-pdf-modal'); modal.classList.remove('hidden'); modal.classList.add('flex');
+        if (!history.state || !history.state.ptPdfViewer) history.pushState({ ptPdfViewer: true }, '');
+        document.getElementById('pt-pdf-title').textContent = item.name.replace(/\.pdf$/i, '');
+        document.getElementById('pt-pdf-subtitle').textContent = item.section;
+        const loading = document.getElementById('pt-pdf-loading');
+        loading.innerHTML = '<div class="text-3xl animate-spin">⚙️</div><p class="text-xs text-slate-400">Cargando plano...</p>';
+        loading.classList.remove('hidden');
+        document.getElementById('pt-pdf-canvas-wrap').classList.add('hidden');
+        document.getElementById('pt-pdf-search-input').value = '';
+        document.getElementById('pt-pdf-search-count').classList.add('hidden');
+        document.getElementById('pt-pdf-prev-match').classList.add('hidden');
+        document.getElementById('pt-pdf-next-match').classList.add('hidden');
+        pdfState = { doc: null, pageNum: 1, scale: 1, renderedScale: 1, tx: 0, ty: 0, rotation: 0, textCache: [], matches: [], matchIdx: -1, query: '', renderTask: null };
+        try {
+          let bytes = await readLocalPDFBytes(item);
+          if (bytes) document.getElementById('pt-pdf-subtitle').textContent = `${item.section} · 💾 Local`;
+          else bytes = await fetchRemotePDFBytes(item);
+          currentOpenPDFBytes = bytes;
+          pdfState.doc = await pdfjsLib.getDocument({ data: bytes, isEvalSupported: false }).promise;
+          loading.classList.add('hidden');
+          document.getElementById('pt-pdf-canvas-wrap').classList.remove('hidden');
+          await fitAndRenderPDF(); showSwipeBadge();
+          for (let p = 1; p <= pdfState.doc.numPages; p++) {
+            const pg = await pdfState.doc.getPage(p);
+            const tc = await pg.getTextContent();
+            pdfState.textCache.push({ page: p, items: tc.items });
+          }
+        } catch (err) {
+          const msg = err && err.name === 'AbortError'
+            ? 'Tiempo de espera agotado al descargar el PDF.'
+            : (err && err.message ? err.message : 'Error al abrir PDF');
+          loading.innerHTML = `<div class="text-2xl">⚠️</div><div class="text-xs text-rose-300 font-mono font-semibold max-w-md mx-auto break-words">${ptEscapeHtml(msg)}</div><a href="${ptEscapeHtml(getPlanPermanentUrl(item))}" target="_blank" rel="noopener noreferrer" class="inline-block mt-2 px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">Abrir en Drive ↗</a>`;
+          toast(msg);
+        }
+      }
+      function searchInPDF() {
+        const q = document.getElementById('pt-pdf-search-input').value.trim().toLowerCase();
+        pdfState.query = q; pdfState.matches = []; pdfState.matchIdx = -1;
+        const cnt = document.getElementById('pt-pdf-search-count');
+        const prev = document.getElementById('pt-pdf-prev-match');
+        const next = document.getElementById('pt-pdf-next-match');
+        if (!q) { cnt.classList.add('hidden'); prev.classList.add('hidden'); next.classList.add('hidden'); renderPDFPage(pdfState.scale); return; }
+        pdfState.textCache.forEach(pg => pg.items.forEach(it => { if (it.str && it.str.toLowerCase().includes(q)) pdfState.matches.push({ page: pg.page, item: it }); }));
+        cnt.classList.remove('hidden');
+        if (pdfState.matches.length) { prev.classList.remove('hidden'); next.classList.remove('hidden'); goToMatch(0); }
+        else { prev.classList.add('hidden'); next.classList.add('hidden'); cnt.textContent = '0'; renderPDFPage(pdfState.scale); }
+      }
+      async function goToMatch(idx) {
+        if (!pdfState.matches.length) return;
+        pdfState.matchIdx = (idx + pdfState.matches.length) % pdfState.matches.length;
+        const target = pdfState.matches[pdfState.matchIdx];
+        document.getElementById('pt-pdf-search-count').textContent = `${pdfState.matchIdx + 1}/${pdfState.matches.length}`;
+        if (pdfState.pageNum !== target.page) { pdfState.pageNum = target.page; await fitAndRenderPDF(); showSwipeBadge(); }
+        else await renderPDFPage(pdfState.scale);
+      }
+      const jumpMatch = (d) => goToMatch(pdfState.matchIdx + d);
+      async function changePDFPage(d) {
+        if (!pdfState.doc) return;
+        const n = pdfState.pageNum + d;
+        if (n >= 1 && n <= pdfState.doc.numPages) { pdfState.pageNum = n; await fitAndRenderPDF(); showSwipeBadge(); }
+      }
+      function onPageSliderInput(val) {
+        if (!pdfState.doc) return;
+        const p = Math.min(pdfState.doc.numPages, Math.max(1, parseInt(val, 10) || 1));
+        document.getElementById('pt-pdf-page-input').value = p;
+      }
+      async function onPageSliderCommit(val) {
+        if (!pdfState.doc) return;
+        const p = Math.min(pdfState.doc.numPages, Math.max(1, parseInt(val, 10) || 1));
+        if (p !== pdfState.pageNum) { pdfState.pageNum = p; await fitAndRenderPDF(); }
+        showSwipeBadge();
+      }
+      async function jumpToPageInput(val) {
+        if (!pdfState.doc) return;
+        pdfState.pageNum = Math.min(pdfState.doc.numPages, Math.max(1, parseInt(val, 10) || 1));
+        syncPageControls(); await fitAndRenderPDF(); showSwipeBadge();
+      }
+      async function rotatePDF() { pdfState.rotation = (pdfState.rotation + 90) % 360; await fitAndRenderPDF(); }
+      function hidePDFModalDOM() {
+        const modal = document.getElementById('pt-pdf-modal');
+        if (!modal) return;
+        modal.classList.add('hidden'); modal.classList.remove('flex');
+        currentOpenPDFItem = null; currentOpenPDFBytes = null;
+      }
+      function closePDFViaBack() {
+        if (history.state && history.state.ptPdfViewer) history.back();
+        else hidePDFModalDOM();
+      }
+      function initGestures() {
+        const vp = document.getElementById('pt-pdf-viewport');
+        if (!vp) return;
+        let sx = 0, sy = 0, stx = 0, sty = 0, pinch = false, initDist = 0, initScale = 1, lastTap = 0, moved = false, hdTimer = null;
+        const getDist = (a, b) => Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY);
+        const schedHD = () => {
+          clearTimeout(hdTimer);
+          hdTimer = setTimeout(() => {
+            const z = pdfState.scale > 1.1 ? Math.min(6, pdfState.scale) : 1;
+            if (Math.abs(z - pdfState.renderedScale) > 0.25) renderPDFPage(z);
+          }, 120);
+        };
+        vp.addEventListener('touchstart', e => {
+          if (!pdfState.doc) return;
+          if (e.touches.length === 2) { pinch = true; moved = true; initDist = getDist(e.touches[0], e.touches[1]); initScale = pdfState.scale; }
+          else if (e.touches.length === 1 && !pinch) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; stx = pdfState.tx; sty = pdfState.ty; moved = false; }
+        }, { passive: false });
+        vp.addEventListener('touchmove', e => {
+          if (!pdfState.doc) return; e.preventDefault();
+          if (e.touches.length === 2 && initDist > 0) {
+            pinch = true; pdfState.scale = Math.min(6, Math.max(1, initScale * (getDist(e.touches[0], e.touches[1]) / initDist))); applyZoomTransform();
+          } else if (e.touches.length === 1 && !pinch) {
+            const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+            if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
+            if (pdfState.scale > 1.02) { pdfState.tx = stx + dx; pdfState.ty = sty + dy; applyZoomTransform(); }
+          }
+        }, { passive: false });
+        vp.addEventListener('touchend', e => {
+          if (!pdfState.doc || e.touches.length > 0) return;
+          if (pinch) { pinch = false; initDist = 0; if (pdfState.scale <= 1.05) resetPDFTransform(); else schedHD(); return; }
+          const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+          if (!moved) {
+            const now = Date.now();
+            if (now - lastTap < 280) {
+              if (pdfState.scale > 1.2) resetPDFTransform();
+              else { pdfState.scale = 3.2; pdfState.tx = 0; pdfState.ty = 0; applyZoomTransform(); schedHD(); }
+              lastTap = 0; return;
+            }
+            lastTap = now;
+          }
+          if (pdfState.scale <= 1.02 && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.3) changePDFPage(dx < 0 ? 1 : -1);
+        }, { passive: false });
+
+        vp.addEventListener('wheel', e => {
+          if (!pdfState.doc) return;
+          e.preventDefault();
+          zoomPDF(e.deltaY < 0 ? 0.25 : -0.25);
+        }, { passive: false });
+
+        let isDragging = false, dragStartX = 0, dragStartY = 0, dragTx = 0, dragTy = 0;
+        vp.addEventListener('mousedown', e => {
+          if (!pdfState.doc || pdfState.scale <= 1.02 || e.button !== 0) return;
+          isDragging = true;
+          dragStartX = e.clientX; dragStartY = e.clientY;
+          dragTx = pdfState.tx; dragTy = pdfState.ty;
+          vp.style.cursor = 'grabbing';
+        });
+        window.addEventListener('mousemove', e => {
+          if (!isDragging) return;
+          pdfState.tx = dragTx + (e.clientX - dragStartX);
+          pdfState.ty = dragTy + (e.clientY - dragStartY);
+          applyZoomTransform();
+        });
+        window.addEventListener('mouseup', () => {
+          if (!isDragging) return;
+          isDragging = false;
+          vp.style.cursor = '';
+        });
+      }
+      function init() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+          if (Array.isArray(saved.items)) ptState.items = saved.items;
+          if (saved.lastSync) ptState.lastSync = saved.lastSync;
+        } catch (e) {}
+        try {
+          const lp = JSON.parse(localStorage.getItem(LOCAL_PATHS_KEY) || '[]');
+          if (Array.isArray(lp)) localSavedPaths = new Set(lp);
+        } catch (e) {}
+        window.addEventListener('popstate', () => {
+          const m = document.getElementById('pt-pdf-modal');
+          if (m && !m.classList.contains('hidden')) hidePDFModalDOM();
+        });
+        initGestures();
+        updateLocalFolderLabel();
+        updateFilterDropdowns();
+        render();
+        if (navigator.onLine) syncDrive(true);
+      }
+
+      return {
+        init, render, syncDrive, setTypeFilter, toggleFolder, toggleAllFolders,
+        chooseLocalRootFolder, downloadPDFToDevice, saveCurrentOpenPDF,
+        downloadAllCatalog, cancelCatalogDownload,
+        openSingleQR, downloadSingleQR, printSingleQR, openBatchPrintModal, renderBatchQRCards,
+        openExcel, renderExcelTable,
+        openPDF, closePDFViaBack, searchInPDF, jumpMatch, changePDFPage,
+        onPageSliderInput, onPageSliderCommit, jumpToPageInput, rotatePDF, resetPDFTransform, zoomPDF,
+        closeModal
+      };
+    })();
   </script>
 </body>
 </html>
+```[cite: 12, 13]
