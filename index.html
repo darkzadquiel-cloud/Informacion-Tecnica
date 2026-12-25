@@ -186,13 +186,6 @@
         Inicio
       </button>
 
-      <button id="btnDownloadSheet" onclick="downloadCurrentSheet()" title="Descargar plano actual" class="hidden px-2.5 py-1 rounded-md bg-surface-800 hover:bg-surface-700 border border-[#2e3644] text-[11px] font-medium text-slate-200 transition inline-flex items-center gap-1.5">
-        <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-        </svg>
-        <span class="hidden sm:inline">Descargar</span>
-      </button>
-
       <span id="connIndicator" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-300 px-2 py-1 rounded bg-surface-950 border border-[#2e3644]">
         <span id="connDot" class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
         <span id="connText">Sin sincronizar</span>
@@ -1285,8 +1278,6 @@
       document.getElementById("canvasViewport").classList.add("hidden");
       document.getElementById("zoomControls").classList.add("hidden");
       document.getElementById("btnBackHome").classList.add("hidden");
-      const dlBtn = document.getElementById("btnDownloadSheet");
-      if (dlBtn) dlBtn.classList.add("hidden");
       document.getElementById("activeSheetTitle").textContent = "Planos Interactivos";
       document.getElementById("activeSheetMeta").classList.add("hidden");
     }
@@ -1296,8 +1287,6 @@
       document.getElementById("canvasViewport").classList.remove("hidden");
       document.getElementById("zoomControls").classList.remove("hidden");
       document.getElementById("btnBackHome").classList.remove("hidden");
-      const dlBtn = document.getElementById("btnDownloadSheet");
-      if (dlBtn) dlBtn.classList.remove("hidden");
       document.getElementById("activeSheetMeta").classList.remove("hidden");
     }
 
