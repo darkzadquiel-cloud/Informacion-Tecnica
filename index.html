@@ -1447,6 +1447,44 @@
       };
       viewport.addEventListener("touchend", resetPinch, { passive: true });
       viewport.addEventListener("touchcancel", () => { initialDistance = null; }, { passive: true });
+
+      // Zoom con la rueda del mouse
+      viewport.addEventListener("wheel", (e) => {
+        if (viewport.classList.contains("hidden")) return;
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.2 : -0.2;
+        changeZoom(delta);
+      }, { passive: false });
+
+      // Arrastre (pan) con clic izquierdo del mouse
+      let isDragging = false;
+      let startX = 0;
+      let startY = 0;
+      let startScrollLeft = 0;
+      let startScrollTop = 0;
+
+      viewport.addEventListener("mousedown", (e) => {
+        if (e.button !== 0 || addTagMode || viewport.classList.contains("hidden")) return;
+        if (e.target.closest(".hotspot")) return;
+        isDragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        startScrollLeft = viewport.scrollLeft;
+        startScrollTop = viewport.scrollTop;
+        viewport.style.cursor = "grabbing";
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        if (!isDragging) return;
+        viewport.scrollLeft = startScrollLeft - (e.clientX - startX);
+        viewport.scrollTop = startScrollTop - (e.clientY - startY);
+      });
+
+      window.addEventListener("mouseup", () => {
+        if (!isDragging) return;
+        isDragging = false;
+        viewport.style.cursor = "";
+      });
     }
 
     function renderHotspots() {
