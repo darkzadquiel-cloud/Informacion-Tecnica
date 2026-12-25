@@ -1201,7 +1201,6 @@
       }
     }
 
-    // --- Helpers de normalización y extracción SAM (solo cruce TAG <-> inventario_sap) ---
     function extractSamTokens(v) {
       const upper = String(v || "")
         .toUpperCase()
@@ -1611,19 +1610,11 @@
           })
         : baseItems;
       if (!items || items.length === 0) {
-        const folders = Object.keys(folderTagDB);
-        const totalLoaded = folders.reduce((acc, k) => acc + Object.keys(folderTagDB[k] || {}).length, 0);
         badge.textContent = "Sin cruce SAP";
         badge.className = "px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-slate-700/40 text-slate-300 border border-slate-600/40";
         body.innerHTML = `<div class="rounded-lg border border-surface-700 bg-surface-950 p-4 text-center space-y-2">
           <p class="text-sm font-semibold text-slate-100">TAG <span class="font-mono text-white">${hs.tag}</span> sin N° de parte (SAM)</p>
           <p class="text-xs text-slate-400">No se encontró registro en el archivo <span class="font-mono text-slate-200">tag.xlsx</span> de esta carpeta.</p>
-          <div class="pt-2 border-t border-surface-800 text-[11px] font-mono text-slate-400 space-y-0.5">
-            <div>Base TAG en memoria: <span class="${totalLoaded > 0 ? 'text-emerald-400' : 'text-amber-300'}">${totalLoaded} registro(s)</span></div>
-            <div>Carpeta buscada: <span class="text-slate-200">${currentSheetFolder || "(sin carpeta)"}</span></div>
-            <div>Excel recibidos desde Drive: <span class="${_lastSyncDebug.xlsxRecibidos > 0 ? 'text-emerald-400' : 'text-rose-400'}">${_lastSyncDebug.xlsxRecibidos}</span> · Procesados: <span class="text-slate-200">${_lastSyncDebug.xlsxProcesados}</span></div>
-            ${_lastSyncDebug.archivos && _lastSyncDebug.archivos.length ? `<div class="text-[10px] text-sky-300 break-all">Archivos: ${_lastSyncDebug.archivos.join(" | ")}</div>` : ""}
-          </div>
         </div>`;
         document.getElementById("sapModal").classList.remove("hidden");
         return;
@@ -2160,6 +2151,7 @@
 
         const freshTagDB = {};
         const sapBySam = {};
+        const sapByMaterial = {};
         const rawTagRows = [];
         const normKey = (k) => String(k || "").trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
         const normCode = (v) => String(v || "").trim().toUpperCase().replace(/\s+/g, "");
@@ -2175,7 +2167,8 @@
           for (const f of data.tagFilesXlsx) {
             const targetFolder = f.subcarpeta || "";
             const fileNameLower = String(f.nombre || "").toLowerCase();
-            const isSapFile = /inventario_sap|sap|inventario/.test(fileNameLower) && f.source !== "planos";
+            const folderLower = String(targetFolder || "").toLowerCase();
+            const isSapFile = (/inventario_sap|sap|inventario/.test(fileNameLower) || (folderLower.includes("repuestos") && !/^tag\b/.test(fileNameLower))) && f.source !== "planos";
 
             try {
               const xRes = await fetch(`${DRIVE_API_URL}?action=base64&id=${encodeURIComponent(f.id)}&_t=${Date.now()}`, {
@@ -2187,69 +2180,83 @@
               const b64 = xData.data || (xData.dataUrl ? xData.dataUrl.split(",")[1] : "");
               if (!xData.ok || !b64) continue;
               const wb = XLSX.read(b64, { type: "base64" });
-              let rows = [];
               for (const sName of wb.SheetNames) {
-                const candidate = XLSX.utils.sheet_to_json(wb.Sheets[sName], { defval: "" });
-                if (candidate && candidate.length > 0) { rows = candidate; break; }
-              }
-              if (!rows.length) continue;
+                const rows = XLSX.utils.sheet_to_json(wb.Sheets[sName], { defval: "" });
+                if (!rows || !rows.length) continue;
 
-              const headers = Object.keys(rows[0]);
+                const headers = Object.keys(rows[0]);
 
-              if (isSapFile) {
-                rows.forEach((row) => {
-                  const norm = {};
-                  Object.keys(row).forEach((k) => { norm[normKey(k)] = row[k]; });
-                  const samRaw = String(
-                    norm["SAM"] || norm["NUMERO DE PARTE"] || norm["N PARTE"] || norm["NO PARTE"] ||
-                    norm["NRO PARTE"] || norm["COD FABRICANTE"] || norm["CODIGO FABRICANTE"] ||
-                    norm["N FABRICANTE"] || norm["PARTE"] || norm["REFERENCIA"] ||
-                    (headers[0] ? row[headers[0]] : "") || ""
-                  ).trim();
-                  if (!samRaw) return;
-                  const sapEntry = {
-                    sap: String(norm["MATERIAL"] || norm["MATERIAL SAP"] || norm["SAP"] || norm["COD SAP"] || "—").trim() || "—",
-                    ubic: String(norm["UBICACION"] || norm["UBIC"] || norm["UBICACION BODEGA"] || norm["BODEGA"] || "Pendiente cruce SAP").trim(),
-                    stock: Number(norm["CANTIDAD"] || norm["STOCK"] || norm["LIBRE UTILIZACION"] || 0) || 0,
-                    desc: String(norm["TEXTO BREVE DE MATERIAL"] || norm["TEXTO BREVE"] || norm["DESCRIPCION"] || norm["DESC"] || "").trim()
-                  };
-                  const sapKeys = samVariants(samRaw).length ? samVariants(samRaw) : codeVariants(samRaw);
-                  sapKeys.forEach((vk) => {
-                    if (!sapBySam[vk]) sapBySam[vk] = sapEntry;
-                  });
-                });
-              } else {
-                rows.forEach((row) => {
-                  const norm = {};
-                  Object.keys(row).forEach((k) => { norm[normKey(k)] = row[k]; });
-                  const tagRaw = String(
-                    norm["TAG"] || norm["CODIGO"] || norm["COMPONENTE"] || norm["DESIGNACION"] ||
-                    (headers[0] ? row[headers[0]] : "") || ""
-                  ).trim();
-                  if (!tagRaw) return;
-
-                  const samVal = String(
-                    norm["NUMERO DE PARTE"] || norm["SAM"] || norm["N PARTE"] || norm["NO PARTE"] ||
-                    norm["NRO PARTE"] || norm["COD FABRICANTE"] || norm["CODIGO FABRICANTE"] ||
-                    norm["PARTE"] || norm["REFERENCIA"] || (headers[1] ? row[headers[1]] : "") || "—"
-                  ).trim();
-                  const folioVal = String(
-                    norm["PAGINA DE REFERENCIA"] || norm["FOLIO"] || norm["PAGINA"] ||
-                    (headers[2] ? row[headers[2]] : "") || "—"
-                  ).trim();
-
-                  const splitTags = tagRaw.split(/[;,/]+/).map((t) => normCode(t)).filter(Boolean);
-                  const tagsToAdd = splitTags.length > 0 ? splitTags : [normCode(tagRaw)];
-                  tagsToAdd.forEach((tagVal) => {
-                    rawTagRows.push({
-                      targetFolder,
-                      fileName: f.nombre,
-                      tagVal,
-                      samVal: samVal || "—",
-                      folioVal: folioVal || "—"
+                if (isSapFile) {
+                  rows.forEach((row) => {
+                    const norm = {};
+                    Object.keys(row).forEach((k) => { norm[normKey(k)] = row[k]; });
+                    const materialRaw = String(norm["MATERIAL"] || norm["MATERIAL SAP"] || norm["SAP"] || norm["COD SAP"] || "").trim();
+                    const descRaw = String(norm["TEXTO BREVE DE MATERIAL"] || norm["TEXTO BREVE"] || norm["DESCRIPCION"] || norm["DESC"] || "").trim();
+                    const almRaw = String(norm["ALM."] || norm["ALM"] || norm["ALMACEN"] || "").trim();
+                    const ubicRaw = String(norm["UBIC."] || norm["UBIC"] || norm["UBICACION"] || norm["UBICACION BODEGA"] || norm["BODEGA"] || "").trim();
+                    const samRaw = String(
+                      norm["SAM"] || norm["NUMERO DE PARTE"] || norm["N PARTE"] || norm["NO PARTE"] ||
+                      norm["NRO PARTE"] || norm["COD FABRICANTE"] || norm["CODIGO FABRICANTE"] ||
+                      norm["N FABRICANTE"] || norm["PARTE"] || norm["REFERENCIA"] || ""
+                    ).trim();
+                    if (!materialRaw && !samRaw && !descRaw) return;
+                    const sapEntry = {
+                      sap: materialRaw || "—",
+                      alm: almRaw,
+                      ubic: ubicRaw || (almRaw ? `Alm. ${almRaw}` : "Pendiente cruce SAP"),
+                      stock: Number(
+                        norm["LIBRE UTILIZ."] ?? norm["LIBRE UTILIZ"] ?? norm["LIBRE UTILIZACION"] ??
+                        norm["STOCK TOTAL"] ?? norm["CANTIDAD"] ?? norm["STOCK"] ?? 0
+                      ) || 0,
+                      desc: descRaw
+                    };
+                    if (materialRaw) {
+                      codeVariants(materialRaw).forEach((vk) => {
+                        if (!sapByMaterial[vk]) sapByMaterial[vk] = sapEntry;
+                      });
+                    }
+                    const samCandidates = [
+                      ...extractSamTokens(samRaw),
+                      ...extractSamTokens(descRaw),
+                      ...(samRaw ? codeVariants(samRaw) : [])
+                    ];
+                    [...new Set(samCandidates)].forEach((vk) => {
+                      if (!sapBySam[vk]) sapBySam[vk] = sapEntry;
                     });
                   });
-                });
+                } else {
+                  rows.forEach((row) => {
+                    const norm = {};
+                    Object.keys(row).forEach((k) => { norm[normKey(k)] = row[k]; });
+                    const tagRaw = String(
+                      norm["TAG"] || norm["CODIGO"] || norm["COMPONENTE"] || norm["DESIGNACION"] ||
+                      (headers[0] ? row[headers[0]] : "") || ""
+                    ).trim();
+                    if (!tagRaw) return;
+
+                    const samVal = String(
+                      norm["NUMERO DE PARTE"] || norm["SAM"] || norm["N PARTE"] || norm["NO PARTE"] ||
+                      norm["NRO PARTE"] || norm["COD FABRICANTE"] || norm["CODIGO FABRICANTE"] ||
+                      norm["PARTE"] || norm["REFERENCIA"] || (headers[1] ? row[headers[1]] : "") || "—"
+                    ).trim();
+                    const folioVal = String(
+                      norm["PAGINA DE REFERENCIA"] || norm["FOLIO"] || norm["PAGINA"] ||
+                      (headers[2] ? row[headers[2]] : "") || "—"
+                    ).trim();
+
+                    const splitTags = tagRaw.split(/[;,/]+/).map((t) => normCode(t)).filter(Boolean);
+                    const tagsToAdd = splitTags.length > 0 ? splitTags : [normCode(tagRaw)];
+                    tagsToAdd.forEach((tagVal) => {
+                      rawTagRows.push({
+                        targetFolder,
+                        fileName: f.nombre,
+                        tagVal,
+                        samVal: samVal || "—",
+                        folioVal: folioVal || "—"
+                      });
+                    });
+                  });
+                }
               }
               downloadedXlsxCount++;
               _lastSyncDebug.xlsxProcesados = downloadedXlsxCount;
@@ -2261,10 +2268,8 @@
           rawTagRows.forEach((r) => {
             if (!freshTagDB[r.targetFolder]) freshTagDB[r.targetFolder] = {};
             if (!freshTagDB[r.targetFolder][r.tagVal]) freshTagDB[r.targetFolder][r.tagVal] = [];
-            const samKeys = samVariants(r.samVal);
-            const sapHit = (samKeys.length ? samKeys : codeVariants(r.samVal))
-              .map((vk) => sapBySam[vk])
-              .find(Boolean) || null;
+            const lookupKeys = [...new Set([...samVariants(r.samVal), ...codeVariants(r.samVal)].filter(Boolean))];
+            const sapHit = lookupKeys.map((vk) => sapBySam[vk] || sapByMaterial[vk]).find(Boolean) || null;
             freshTagDB[r.targetFolder][r.tagVal].push({
               sam: r.samVal,
               ubic: sapHit ? sapHit.ubic : "Pendiente cruce SAP",
@@ -3726,4 +3731,3 @@
   </script>
 </body>
 </html>
-```[cite: 12, 13]
