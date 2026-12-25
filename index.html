@@ -536,7 +536,8 @@
         <button onclick="closeModal()" aria-label="Cerrar" class="w-8 h-8 rounded-md bg-surface-800 hover:bg-surface-700 text-slate-300 hover:text-white flex items-center justify-center text-lg leading-none transition">&times;</button>
       </div>
       <div id="modalBody" class="p-4 space-y-3 overflow-y-auto"></div>
-      <div class="px-5 py-2.5 bg-surface-950 border-t border-[#2e3644] flex justify-end">
+      <div class="px-5 py-2.5 bg-surface-950 border-t border-[#2e3644] flex items-center justify-between gap-2">
+        <button id="btnDeleteCurrentTag" type="button" onclick="deleteCurrentModalHotspot()" class="px-3.5 py-1.5 rounded-md bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/40 text-xs font-semibold text-rose-300 transition">Eliminar TAG</button>
         <button onclick="closeModal()" class="px-3.5 py-1.5 rounded-md bg-surface-800 hover:bg-surface-700 text-xs font-semibold text-white transition">Cerrar</button>
       </div>
     </div>
@@ -916,6 +917,7 @@
     let baseMaxWidth = 1480;
     let addTagMode = false;
     let pendingTagCoords = null;
+    let currentModalHotspotIdx = -1;
     let deferredInstallPrompt = null;
     const _memImageCache = {};
     let currentAuthUser = null;
@@ -1572,7 +1574,7 @@
       const container = document.getElementById("hotspotsLayer");
       if (!container) return;
       container.innerHTML = "";
-      currentHotspots.forEach(hs => {
+      currentHotspots.forEach((hs, idx) => {
         const hasSap = hs.items && hs.items.length > 0;
         const btn = document.createElement("button");
         btn.type = "button";
@@ -1588,13 +1590,16 @@
         btn.appendChild(tip);
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
-          openModal(hs);
+          openModal(hs, idx);
         });
         container.appendChild(btn);
       });
     }
 
-    function openModal(hs) {
+    function openModal(hs, hsIdx = -1) {
+      currentModalHotspotIdx = typeof hsIdx === "number" ? hsIdx : currentHotspots.indexOf(hs);
+      const delBtn = document.getElementById("btnDeleteCurrentTag");
+      if (delBtn) delBtn.classList.toggle("hidden", currentModalHotspotIdx < 0);
       document.getElementById("modalTagTitle").textContent = hs.tag;
       const body = document.getElementById("modalBody");
       body.innerHTML = "";
@@ -1703,6 +1708,16 @@
     function closeModal() {
       const m = document.getElementById("sapModal");
       if (m) m.classList.add("hidden");
+      currentModalHotspotIdx = -1;
+    }
+
+    function deleteCurrentModalHotspot() {
+      if (currentModalHotspotIdx < 0 || currentModalHotspotIdx >= currentHotspots.length) return;
+      const removed = currentHotspots.splice(currentModalHotspotIdx, 1)[0];
+      currentModalHotspotIdx = -1;
+      closeModal();
+      renderHotspots();
+      showToast(`TAG ${removed && removed.tag ? removed.tag : ""} eliminado.`);
     }
 
     function handleBackdropClick(e) {
@@ -1968,7 +1983,7 @@
         }
         const suffixKey = folderKeys.find((k) => {
           const kn = normalizeFolder(k);
-          return kn.endsWith("/" + targetNorm) || targetNorm.endsWith("/" + kn);
+          return kn && (kn.endsWith("/" + targetNorm) || targetNorm.endsWith("/" + kn) || targetNorm.startsWith(kn + "/") || kn.startsWith(targetNorm + "/"));
         });
         if (suffixKey) {
           const hit = findInFolder(suffixKey);
@@ -1977,6 +1992,12 @@
       }
       if (folderTagDB["__GLOBAL__"]) {
         const hit = findInFolder("__GLOBAL__");
+        if (hit && hit.length) return hit;
+      }
+      // Fallback: buscar en cualquier otro TAG.xlsx cargado en memoria
+      for (const k of folderKeys) {
+        if (k === "__GLOBAL__") continue;
+        const hit = findInFolder(k);
         if (hit && hit.length) return hit;
       }
       return [];
