@@ -320,13 +320,12 @@
           </svg>
         </button>
 
-        <label class="w-full px-3 py-2 rounded-md bg-surface-850 hover:bg-surface-800 border border-[#2e3644] text-xs font-medium text-emerald-300 flex items-center justify-between cursor-pointer transition">
-          <span>Cargar Excel TAG local (.xlsx)</span>
-          <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+        <button type="button" onclick="exportAuditInventoryExcel()" class="w-full px-3 py-2 rounded-md bg-sky-600/15 hover:bg-sky-600/25 border border-sky-500/40 text-xs font-semibold text-sky-300 flex items-center justify-between transition">
+          <span>Generar inventario</span>
+          <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
           </svg>
-          <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleLocalTagExcelUpload(event)" />
-        </label>
+        </button>
         <div id="tagDbStatusText" class="text-[10px] font-mono text-slate-400 px-1">Base TAG: 0 registros</div>
       </div>
 
@@ -703,7 +702,7 @@
   <!-- PANEL ADMIN DE USUARIOS -->
   <div id="adminUsersModal" class="hidden fixed inset-0 z-[210] bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
     <div class="w-full max-w-2xl bg-[#12161c] border border-[#2e3644] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-      <div class="px-4 py-3 bg-surface-850 border-b border-[#2e3644] flex items-center justify-between">
+      <div class="px-4 py-3 bg-surface-850 border-b border-[#2e3644] flex items-center justify-between gap-2">
         <h3 class="text-sm font-bold text-white">Administración de Usuarios y Roles</h3>
         <button onclick="document.getElementById('adminUsersModal').classList.add('hidden')" class="text-slate-400 hover:text-white text-lg leading-none">&times;</button>
       </div>
@@ -1124,9 +1123,10 @@
         });
         const data = await res.json();
         if (data.ok) {
-          showAdminUsersMsg(`Usuario "${usuario}" (${rol}) guardado correctamente. Clave inicial: Temp1234!`);
+          showAdminUsersMsg(`Usuario creado correctamente: "${usuario}" (${rol}). Clave inicial: Temp1234!`);
           document.getElementById("auUser").value = "";
           document.getElementById("auNombre").value = "";
+          document.getElementById("auRol").value = "LECTURA";
           await loadAdminUsersList();
         } else {
           showAdminUsersMsg(data.error || "Error al guardar usuario.", true);
@@ -1161,6 +1161,51 @@
       } catch (err) {
         showAdminUsersMsg(err.message || "Error de conexión al resetear la clave.", true);
       }
+    }
+
+    function exportAuditInventoryExcel() {
+      if (!window.XLSX) {
+        showToast("No se pudo cargar la librería Excel (XLSX).");
+        return;
+      }
+      const folders = Object.keys(folderTagDB || {}).sort();
+      const rows = [];
+
+      folders.forEach((folderPath) => {
+        const tagsObj = folderTagDB[folderPath] || {};
+        Object.keys(tagsObj).sort().forEach((tag) => {
+          const items = Array.isArray(tagsObj[tag]) ? tagsObj[tag] : [];
+          items.forEach((item) => {
+            const missingSap = !item.sap || item.sap === "—" || !item.ubic || item.ubic === "Pendiente cruce SAP";
+            rows.push({
+              "Carpeta": folderPath === "__GLOBAL__" ? "(Global)" : (folderPath || "(Raíz)"),
+              "TAG": tag,
+              "N° Parte (SAM)": item.sam || "—",
+              "Código SAP": item.sap || "—",
+              "Ubicación Bodega": item.ubic || "—",
+              "Stock": Number(item.stock) || 0,
+              "Estado SAP": missingSap ? "SIN CRUCE SAP" : "OK",
+              "Folio / Página": item.folio || "—",
+              "Descripción": item.desc || ""
+            });
+          });
+        });
+      });
+
+      if (rows.length === 0) {
+        showToast("No hay TAGs cargados en memoria para exportar. Sincroniza con Drive primero.");
+        return;
+      }
+
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Inventario_TAGs");
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const fileName = `inventario_tags_auditoria_${dateStr}.xlsx`;
+      XLSX.writeFile(wb, fileName);
+
+      const sinCruce = rows.filter(r => r["Estado SAP"] === "SIN CRUCE SAP").length;
+      showToast(`Inventario generado: ${rows.length} registro(s) (${sinCruce} sin cruce SAP).`);
     }
 
     function setConnectionStatus(label, colorClass) {
@@ -2566,7 +2611,7 @@
 
     // --- MÓDULO INTEGRADO: PLANOS TÉCNICOS & QR (index_2.html) ---
     window.PT = (function () {
-      const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxkWIfDrqlC1jmWubarSD5HP1Xuc9pwV5xiEjIc4MZla3CzyzhD-oKOTQofWiKkVxKeJg/exec';
+      const SCRIPT_URL = DRIVE_API_URL;
       const STORAGE_KEY = 'planos_qr_state_v5';
       const LOCAL_PATHS_KEY = 'planos_qr_local_paths_v1';
 
@@ -3008,7 +3053,7 @@
         const syncLbl = document.getElementById('pt-sync-status');
         if (syncLbl) syncLbl.textContent = 'Sincronizando...';
         try {
-          const data = await fetchAppsScript({}, 30000);
+          const data = await fetchAppsScript({ mode: 'planos' }, 30000);
           if (data.error) throw new Error(data.error);
           ptState.items = data.items || [];
           ptState.lastSync = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
