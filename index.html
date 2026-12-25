@@ -1168,25 +1168,69 @@
         showToast("No se pudo cargar la librería Excel (XLSX).");
         return;
       }
+
+      // Mapa de respaldo con los datos SAP ya embebidos en los hotspots de los planos
+      const hotspotSapByFolderTag = {};
+      const hotspotSapBySam = {};
+      const normKey = (v) => String(v || "").trim().toUpperCase().replace(/\s+/g, "");
+      const normFolder = (f) => String(f || "").trim().replace(/\\/g, "/").replace(/\/+/g, "/").toUpperCase();
+
+      (drivePlanos || []).forEach((plano) => {
+        const fKey = normFolder(plano.subcarpeta || "");
+        (plano.hotspots || []).forEach((hs) => {
+          const tKey = normKey(hs.tag);
+          const hsItems = Array.isArray(hs.items) ? hs.items : [];
+          hsItems.forEach((it) => {
+            const hasSap = it && it.sap && it.sap !== "—" && it.ubic && it.ubic !== "Pendiente cruce SAP";
+            if (!hasSap) return;
+            const ftKey = `${fKey}||${tKey}`;
+            if (!hotspotSapByFolderTag[ftKey]) hotspotSapByFolderTag[ftKey] = it;
+            const sKey = normKey(it.sam);
+            if (sKey && sKey !== "—" && !hotspotSapBySam[sKey]) hotspotSapBySam[sKey] = it;
+          });
+        });
+      });
+
       const folders = Object.keys(folderTagDB || {}).sort();
       const rows = [];
 
       folders.forEach((folderPath) => {
         const tagsObj = folderTagDB[folderPath] || {};
+        const fKey = normFolder(folderPath);
         Object.keys(tagsObj).sort().forEach((tag) => {
           const items = Array.isArray(tagsObj[tag]) ? tagsObj[tag] : [];
+          const tKey = normKey(tag);
           items.forEach((item) => {
-            const missingSap = !item.sap || item.sap === "—" || !item.ubic || item.ubic === "Pendiente cruce SAP";
+            let effective = item;
+            let missingSap = !item.sap || item.sap === "—" || !item.ubic || item.ubic === "Pendiente cruce SAP";
+
+            // Si no cruzó en folderTagDB, buscar en los hotspots del plano (por carpeta+TAG o por SAM)
+            if (missingSap) {
+              const fallback = hotspotSapByFolderTag[`${fKey}||${tKey}`] || hotspotSapBySam[normKey(item.sam)];
+              if (fallback) {
+                effective = {
+                  ...item,
+                  sap: fallback.sap || item.sap,
+                  ubic: fallback.ubic || item.ubic,
+                  stock: fallback.stock ?? item.stock,
+                  desc: fallback.desc || item.desc,
+                  folio: (item.folio && item.folio !== "—") ? item.folio : (fallback.folio || "—")
+                };
+                missingSap = false;
+              }
+            }
+
+            const cleanDesc = (effective.desc && !/^Cargado desde (Drive|.*xlsx)/i.test(effective.desc)) ? effective.desc : "";
             rows.push({
               "Carpeta": folderPath === "__GLOBAL__" ? "(Global)" : (folderPath || "(Raíz)"),
               "TAG": tag,
-              "N° Parte (SAM)": item.sam || "—",
-              "Código SAP": item.sap || "—",
-              "Ubicación Bodega": item.ubic || "—",
-              "Stock": Number(item.stock) || 0,
+              "N° Parte (SAM)": effective.sam || "—",
+              "Código SAP": effective.sap || "—",
+              "Ubicación Bodega": missingSap ? "—" : (effective.ubic || "—"),
+              "Stock": missingSap ? 0 : (Number(effective.stock) || 0),
               "Estado SAP": missingSap ? "SIN CRUCE SAP" : "OK",
-              "Folio / Página": item.folio || "—",
-              "Descripción": item.desc || ""
+              "Folio / Página": effective.folio || "—",
+              "Descripción": cleanDesc
             });
           });
         });
@@ -1198,6 +1242,17 @@
       }
 
       const ws = XLSX.utils.json_to_sheet(rows);
+      ws["!cols"] = [
+        { wch: 36 }, // Carpeta
+        { wch: 12 }, // TAG
+        { wch: 18 }, // N° Parte (SAM)
+        { wch: 14 }, // Código SAP
+        { wch: 18 }, // Ubicación Bodega
+        { wch: 8  }, // Stock
+        { wch: 16 }, // Estado SAP
+        { wch: 14 }, // Folio / Página
+        { wch: 42 }  // Descripción
+      ];
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Inventario_TAGs");
       const dateStr = new Date().toISOString().slice(0, 10);
