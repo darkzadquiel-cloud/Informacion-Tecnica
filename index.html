@@ -1599,7 +1599,8 @@
     function openModal(hs, hsIdx = -1) {
       currentModalHotspotIdx = typeof hsIdx === "number" ? hsIdx : currentHotspots.indexOf(hs);
       const delBtn = document.getElementById("btnDeleteCurrentTag");
-      if (delBtn) delBtn.classList.toggle("hidden", currentModalHotspotIdx < 0);
+      const isAdmin = Boolean(currentAuthUser && String(currentAuthUser.rol || "").toUpperCase() === "ADMIN");
+      if (delBtn) delBtn.classList.toggle("hidden", !isAdmin || currentModalHotspotIdx < 0);
       document.getElementById("modalTagTitle").textContent = hs.tag;
       const body = document.getElementById("modalBody");
       body.innerHTML = "";
@@ -1712,6 +1713,11 @@
     }
 
     function deleteCurrentModalHotspot() {
+      const isAdmin = Boolean(currentAuthUser && String(currentAuthUser.rol || "").toUpperCase() === "ADMIN");
+      if (!isAdmin) {
+        showToast("Solo el administrador puede eliminar TAGs.");
+        return;
+      }
       if (currentModalHotspotIdx < 0 || currentModalHotspotIdx >= currentHotspots.length) return;
       const removed = currentHotspots.splice(currentModalHotspotIdx, 1)[0];
       currentModalHotspotIdx = -1;
