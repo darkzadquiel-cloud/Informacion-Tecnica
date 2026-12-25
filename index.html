@@ -154,9 +154,23 @@
     ::-webkit-scrollbar-thumb:hover { background: #475569; }
 
     @media print {
+      @page { margin: 8mm; }
+      html, body { height: auto !important; overflow: visible !important; background: white !important; }
       body * { visibility: hidden; }
       #pt-print-area, #pt-print-area * { visibility: visible; }
-      #pt-print-area { position: absolute; left: 0; top: 0; width: 100%; background: white !important; color: black !important; }
+      #pt-print-area {
+        position: static !important;
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+        width: 100% !important;
+        background: white !important;
+        color: black !important;
+      }
+      #pt-print-area > div {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
     }
   </style>
 </head>
@@ -800,6 +814,40 @@
     </div>
   </div>
 
+  <div id="pt-catalog-dl-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[120] hidden items-center justify-center p-4">
+    <div class="bg-[#12161c] border border-[#2e3644] rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-sm font-bold text-white">⬇️ Descarga de catálogo offline</h3>
+        <span id="pt-cat-dl-pct" class="font-mono text-xs font-bold text-sky-400">0%</span>
+      </div>
+      <div class="space-y-1.5">
+        <div id="pt-cat-dl-status" class="text-xs text-slate-200 font-medium">Preparando...</div>
+        <div id="pt-cat-dl-current" class="text-[11px] font-mono text-slate-400 truncate"></div>
+        <div class="w-full h-2.5 rounded-full bg-surface-950 border border-[#2e3644] overflow-hidden">
+          <div id="pt-cat-dl-bar" class="h-full bg-sky-500 transition-all duration-150" style="width:0%"></div>
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-2 text-center font-mono text-xs">
+        <div class="rounded-lg bg-surface-950 border border-[#2e3644] p-2">
+          <div class="text-[10px] text-slate-400">Existentes</div>
+          <div id="pt-cat-stat-existing" class="text-emerald-400 font-bold">0</div>
+        </div>
+        <div class="rounded-lg bg-surface-950 border border-[#2e3644] p-2">
+          <div class="text-[10px] text-slate-400">Descargados</div>
+          <div id="pt-cat-stat-downloaded" class="text-sky-400 font-bold">0</div>
+        </div>
+        <div class="rounded-lg bg-surface-950 border border-[#2e3644] p-2">
+          <div class="text-[10px] text-slate-400">Errores</div>
+          <div id="pt-cat-stat-errors" class="text-rose-400 font-bold">0</div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="pt-cat-dl-cancel-btn" type="button" onclick="PT.cancelCatalogDownload()" class="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 text-xs font-bold">Cancelar</button>
+        <button id="pt-cat-dl-close-btn" type="button" onclick="PT.closeModal('pt-catalog-dl-modal')" class="hidden px-4 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 text-white text-xs font-bold">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
   <div id="pt-qr-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[120] hidden items-center justify-center p-4">
     <div class="bg-[#12161c] border border-[#2e3644] rounded-2xl max-w-sm w-full p-5 text-center space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
@@ -1330,9 +1378,11 @@
 
     function saveLastSheet(info) {
       try {
-        localStorage.setItem(LAST_SHEET_KEY, JSON.stringify(info));
+        const prev = JSON.parse(localStorage.getItem(LAST_SHEET_KEY) || "null") || {};
+        const merged = { ...prev, ...info };
+        localStorage.setItem(LAST_SHEET_KEY, JSON.stringify(merged));
         const lbl = document.getElementById("lastOpenedLabel");
-        if (lbl) lbl.textContent = info.label || "Ninguno aún";
+        if (lbl) lbl.textContent = merged.label || "Ninguno aún";
       } catch {}
     }
 
@@ -1341,9 +1391,21 @@
         const raw = localStorage.getItem(LAST_SHEET_KEY);
         if (raw) {
           const info = JSON.parse(raw);
-          if (info.type === "drive" && typeof info.idx === "number" && drivePlanos[info.idx]) {
-            selectDriveSheet(info.idx);
-            return;
+          if (info && info.type === "drive") {
+            let targetIdx = -1;
+            if (info.id) {
+              targetIdx = drivePlanos.findIndex(p => p && String(p.id || "") === String(info.id));
+            }
+            if (targetIdx === -1 && info.label) {
+              targetIdx = drivePlanos.findIndex(p => p && p.nombre === info.label && (!info.subcarpeta || p.subcarpeta === info.subcarpeta));
+            }
+            if (targetIdx === -1 && typeof info.idx === "number" && drivePlanos[info.idx]) {
+              targetIdx = info.idx;
+            }
+            if (targetIdx !== -1) {
+              selectDriveSheet(targetIdx);
+              return;
+            }
           }
         }
       } catch {}
@@ -2197,6 +2259,20 @@
     }
 
     async function forceAppUpdate() {
+      if (!navigator.onLine) {
+        showToast("Sin conexión: no se borró la caché para no dejar la app sin abrir.");
+        return;
+      }
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 4000);
+        const ping = await fetch(`${window.location.origin}/sw.js?_ping=${Date.now()}`, { cache: "no-store", signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!ping.ok) throw new Error(`HTTP ${ping.status}`);
+      } catch {
+        showToast("Sin señal verificable: actualización cancelada para proteger el modo offline.");
+        return;
+      }
       try {
         showToast("Actualizando app...");
         if ("serviceWorker" in navigator) {
@@ -2234,7 +2310,7 @@
 
       document.getElementById("activeSheetTitle").textContent = plano.nombre;
       document.getElementById("activeSheetMeta").textContent = plano.subcarpeta || "Drive";
-      saveLastSheet({ type: "drive", idx, label: plano.nombre });
+      saveLastSheet({ type: "drive", id: plano.id || "", subcarpeta: plano.subcarpeta || "", idx, label: plano.nombre });
 
       if (Array.isArray(plano.hotspots) && plano.hotspots.length > 0) {
         currentHotspots = plano.hotspots.map(h => ({
@@ -2605,6 +2681,35 @@
       document.getElementById("btnDownloadXlsx").disabled = pdfExtractedRows.length === 0;
       switchPdfTab("excel");
       showToast(`Extraídas ${pdfExtractedRows.length} filas.`);
+    }
+
+    function downloadExtractedExcel() {
+      if (!window.XLSX || !Array.isArray(pdfExtractedRows) || pdfExtractedRows.length === 0) {
+        showToast("No hay tabla extraída para exportar.");
+        return;
+      }
+      const checkedCols = Array.from(document.querySelectorAll(".pdf-col-chk"))
+        .filter(chk => chk.checked)
+        .map(chk => Number(chk.dataset.col))
+        .filter(idx => !Number.isNaN(idx));
+
+      const colIndices = checkedCols.length > 0
+        ? checkedCols
+        : pdfExtractedHeaders.map((_, idx) => idx);
+
+      const headers = colIndices.map(i => pdfExtractedHeaders[i] || `Col ${i + 1}`);
+      const rows = pdfExtractedRows.map(r => colIndices.map(i => (r && r[i] !== undefined ? r[i] : "")));
+      const aoa = [headers, ...rows];
+
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Extraido_PDF");
+      const baseName = String(document.getElementById("pdfFileInfo")?.textContent || "extraccion_pdf")
+        .replace(/\s*\(.*?\)\s*$/, "")
+        .replace(/\.pdf$/i, "")
+        .replace(/[^a-zA-Z0-9_-]+/g, "_") || "extraccion_pdf";
+      XLSX.writeFile(wb, `${baseName}_columnas.xlsx`);
+      showToast(`Excel exportado (${rows.length} fila(s), ${colIndices.length} col(s)).`);
     }
 
     window.addEventListener("DOMContentLoaded", async () => {
@@ -3196,7 +3301,14 @@
         const card = document.createElement('div'); card.className = 'border-2 border-black p-4 rounded-xl text-center bg-white text-black max-w-xs mx-auto';
         const qDiv = document.createElement('div'); qDiv.className = 'flex justify-center mb-2'; card.appendChild(qDiv);
         new QRCode(qDiv, { text: getPlanPermanentUrl(currentQRItem), width: 170, height: 170 });
-        card.innerHTML += `<div class="font-bold text-sm mt-2">${currentQRItem.name.replace(/\.(pdf|xlsx|xls|xlsm|ods|csv)$/i, '')}</div><div class="text-xs text-gray-600">${currentQRItem.section}</div>`;
+        const titleEl = document.createElement('div');
+        titleEl.className = 'font-bold text-sm mt-2';
+        titleEl.textContent = currentQRItem.name.replace(/\.(pdf|xlsx|xls|xlsm|ods|csv)$/i, '');
+        const secEl = document.createElement('div');
+        secEl.className = 'text-xs text-gray-600';
+        secEl.textContent = currentQRItem.section || '';
+        card.appendChild(titleEl);
+        card.appendChild(secEl);
         area.appendChild(card);
         closeModal('pt-qr-modal');
         const bm = document.getElementById('pt-batch-modal'); bm.classList.remove('hidden'); bm.classList.add('flex');
